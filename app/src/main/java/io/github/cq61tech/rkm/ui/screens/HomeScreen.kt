@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Balance
@@ -57,16 +58,21 @@ fun HomeScreen(
     onShowMessage: (String) -> Unit
 ) {
     var telemetry by remember { mutableStateOf(LiveTelemetry()) }
+    val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
+        telemetry = KernelBridge.readTelemetry()
         while (true) {
-            telemetry = KernelBridge.readTelemetry()
-            delay(1500)
+            delay(2000)
+            if (!listState.isScrollInProgress) {
+                telemetry = KernelBridge.readTelemetry()
+            }
         }
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding(),
@@ -78,11 +84,11 @@ fun HomeScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item {
+        item(key = "banner") {
             SkyQuoteBanner(quote = strings.skyQuote)
         }
 
-        item {
+        item(key = "status") {
             SectionCard(title = strings.kernelStatus, icon = Icons.Rounded.DeveloperBoard) {
                 Text(
                     text = telemetry.kernelVersion,
@@ -98,7 +104,7 @@ fun HomeScreen(
             }
         }
 
-        item {
+        item(key = "profiles") {
             SectionCard(title = strings.quickProfiles, icon = Icons.Rounded.Bolt) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -141,7 +147,7 @@ fun HomeScreen(
             }
         }
 
-        item {
+        item(key = "cpu") {
             SectionCard(title = "CPU", icon = Icons.Rounded.Speed) {
                 MetricBarRow(
                     label = "Big (CPU 4-7)",
@@ -163,7 +169,7 @@ fun HomeScreen(
             }
         }
 
-        item {
+        item(key = "gpu_thermals") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -246,7 +252,7 @@ fun HomeScreen(
             }
         }
 
-        item {
+        item(key = "ram") {
             SectionCard(title = "RAM & ZRAM", icon = Icons.Rounded.Memory) {
                 val ramFraction = if (telemetry.ramTotalMb > 0) {
                     (telemetry.ramUsedMb.toFloat() / telemetry.ramTotalMb).coerceIn(0f, 1f)

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Optional GitHub Release tag (e.g. v0.0.1)"
+        description: "Optional GitHub Release tag (e.g. v0.0.2)"
         required: false
         default: ""
 
@@ -31,19 +31,19 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Build Release APK
+        run: gradle assembleRelease --no-daemon
 
       - name: Rename APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/RakuenKernelManager-v0.0.1-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/RakuenKernelManager-v0.0.2.apk
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: RakuenKernelManager-v0.0.1
-          path: dist/RakuenKernelManager-v0.0.1-debug.apk
+          name: RakuenKernelManager-v0.0.2
+          path: dist/RakuenKernelManager-v0.0.2.apk
 
       - name: Create Release (Optional)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' }}
@@ -51,4 +51,4 @@ jobs:
         with:
           tag_name: ${{ inputs.release_tag }}
           name: "Rakuen Kernel Manager ${{ inputs.release_tag }}"
-          files: dist/RakuenKernelManager-v0.0.1-debug.apk
+          files: dist/RakuenKernelManager-v0.0.2.apk

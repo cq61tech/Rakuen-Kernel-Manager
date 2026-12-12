@@ -88,7 +88,9 @@ fun KernelScreen(
         telemetry = KernelBridge.readTelemetry()
     }
 
-    PredictiveBackHandler(enabled = selectedCategory != null) { progress ->
+    val activeCategory = selectedCategory
+
+    PredictiveBackHandler(enabled = activeCategory != null) { progress ->
         try {
             progress.collect { event ->
                 backProgress = event.progress
@@ -100,7 +102,7 @@ fun KernelScreen(
         }
     }
 
-    if (selectedCategory == null) {
+    if (activeCategory == null) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -195,7 +197,7 @@ fun KernelScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item {
-                    val title = when (selectedCategory!!) {
+                    val title = when (activeCategory) {
                         KernelCategory.CPU -> strings.catCpu
                         KernelCategory.GPU -> strings.catGpu
                         KernelCategory.IO -> strings.catIo
@@ -203,7 +205,10 @@ fun KernelScreen(
                         KernelCategory.BOOT_OTA -> strings.catBootOta
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { selectedCategory = null }) {
+                        IconButton(onClick = {
+                            backProgress = 0f
+                            selectedCategory = null
+                        }) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                         }
                         Spacer(Modifier.width(4.dp))
@@ -215,7 +220,7 @@ fun KernelScreen(
                     }
                 }
 
-                when (selectedCategory!!) {
+                when (activeCategory) {
                     KernelCategory.CPU -> {
                         item {
                             var maxCores by remember(telemetry.maxOnlineCpus) {

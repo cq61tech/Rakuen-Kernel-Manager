@@ -1,1 +1,3 @@
 -keep class io.github.cq61tech.rkm.** { *; }
+-keep class com.topjohnwu.superuser.** { *; }
+-dontwarn com.topjohnwu.superuser.**
