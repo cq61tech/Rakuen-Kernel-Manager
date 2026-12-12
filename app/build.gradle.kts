@@ -12,15 +12,40 @@ android {
         applicationId = "io.github.cq61tech.rkm"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.0.4"
+        versionCode = 5
+        versionName = "0.0.5"
+    }
+
+    val ksPath = System.getenv("RKM_KEYSTORE_PATH")
+    val ksPass = System.getenv("RKM_KEYSTORE_PASSWORD")
+    val ksAlias = System.getenv("RKM_KEY_ALIAS")
+    val ksKeyPass = System.getenv("RKM_KEY_PASSWORD")
+    val hasReleaseKeystore = !ksPath.isNullOrBlank() &&
+        !ksPass.isNullOrBlank() &&
+        !ksAlias.isNullOrBlank() &&
+        !ksKeyPass.isNullOrBlank() &&
+        file(ksPath).exists()
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = file(ksPath!!)
+                storePassword = ksPass
+                keyAlias = ksAlias
+                keyPassword = ksKeyPass
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

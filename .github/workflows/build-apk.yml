@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Optional GitHub Release tag (e.g. v0.0.4)"
+        description: "Optional GitHub Release tag (e.g. v1.0.0)"
         required: false
         default: ""
 
@@ -77,19 +77,38 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Decode Release Keystore
+        env:
+          KS_B64: ${{ secrets.RKM_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/rakuen-release.p12"
+            echo "RKM_KEYSTORE_PATH=$RUNNER_TEMP/rakuen-release.p12" >> "$GITHUB_ENV"
+            echo "Release keystore hazir."
+          else
+            echo "UYARI: RKM_KEYSTORE_B64 bos, debug imza kullanilacak."
+          fi
+
       - name: Build Release APK
+        env:
+          RKM_KEYSTORE_PASSWORD: ${{ secrets.RKM_KEYSTORE_PASSWORD }}
+          RKM_KEY_ALIAS: ${{ secrets.RKM_KEY_ALIAS }}
+          RKM_KEY_PASSWORD: ${{ secrets.RKM_KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
 
-      - name: Rename APK
+      - name: Package APK
         run: |
+          VER=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | cut -d'"' -f2)
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/RakuenKernelManager-v0.0.4.apk
+          cp app/build/outputs/apk/release/app-release.apk "dist/RakuenKernelManager-v${VER}.apk"
+          echo "APK_NAME=RakuenKernelManager-v${VER}.apk" >> "$GITHUB_ENV"
+          echo "APP_VER=v${VER}" >> "$GITHUB_ENV"
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: RakuenKernelManager-v0.0.4
-          path: dist/RakuenKernelManager-v0.0.4.apk
+          name: RakuenKernelManager-${{ env.APP_VER }}
+          path: dist/${{ env.APK_NAME }}
 
       - name: Create Release (Optional)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' }}
@@ -97,4 +116,4 @@ jobs:
         with:
           tag_name: ${{ inputs.release_tag }}
           name: "Rakuen Kernel Manager ${{ inputs.release_tag }}"
-          files: dist/RakuenKernelManager-v0.0.4.apk
+          files: dist/${{ env.APK_NAME }}
