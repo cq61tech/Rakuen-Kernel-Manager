@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Optional GitHub Release tag (e.g. v0.0.3)"
+        description: "Optional GitHub Release tag (e.g. v0.0.4)"
         required: false
         default: ""
 
@@ -19,6 +19,52 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Generate Android App Icons
+        run: |
+          python3 -c "import PIL" 2>/dev/null || pip install --quiet pillow
+          python3 - << 'PY'
+          import os
+          from PIL import Image, ImageDraw
+
+          src = Image.open("art/ic_launcher_source.png").convert("RGBA")
+          w, h = src.size
+          side = min(w, h)
+          left = (w - side) // 2
+          top = (h - side) // 2
+          sq = src.crop((left, top, left + side, top + side))
+
+          r, g, b, _ = sq.resize((1, 1), Image.Resampling.LANCZOS).getpixel((0, 0))
+          bg_hex = f"#{r:02X}{g:02X}{b:02X}"
+
+          os.makedirs("app/src/main/res/values", exist_ok=True)
+          with open("app/src/main/res/values/colors.xml", "w") as f:
+              f.write(f'<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_bg">{bg_hex}</color>\n</resources>\n')
+
+          os.makedirs("app/src/main/res/drawable-xxxhdpi", exist_ok=True)
+          fg = sq.resize((432, 432), Image.Resampling.LANCZOS)
+          fg.save("app/src/main/res/drawable-xxxhdpi/ic_launcher_fg.png", "PNG", optimize=True)
+
+          densities = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          for folder, px in densities.items():
+              out_dir = f"app/src/main/res/{folder}"
+              os.makedirs(out_dir, exist_ok=True)
+              icon = sq.resize((px, px), Image.Resampling.LANCZOS)
+              icon.save(f"{out_dir}/ic_launcher.png", "PNG", optimize=True)
+
+              mask = Image.new("L", (px, px), 0)
+              ImageDraw.Draw(mask).ellipse((0, 0, px - 1, px - 1), fill=255)
+              round_icon = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+              round_icon.paste(icon, (0, 0), mask)
+              round_icon.save(f"{out_dir}/ic_launcher_round.png", "PNG", optimize=True)
+          print(f"Icons generated with background {bg_hex}")
+          PY
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
@@ -37,13 +83,13 @@ jobs:
       - name: Rename APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/RakuenKernelManager-v0.0.3.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/RakuenKernelManager-v0.0.4.apk
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: RakuenKernelManager-v0.0.3
-          path: dist/RakuenKernelManager-v0.0.3.apk
+          name: RakuenKernelManager-v0.0.4
+          path: dist/RakuenKernelManager-v0.0.4.apk
 
       - name: Create Release (Optional)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' }}
@@ -51,4 +97,4 @@ jobs:
         with:
           tag_name: ${{ inputs.release_tag }}
           name: "Rakuen Kernel Manager ${{ inputs.release_tag }}"
-          files: dist/RakuenKernelManager-v0.0.3.apk
+          files: dist/RakuenKernelManager-v0.0.4.apk
