@@ -1,0 +1,1 @@
+-keep class io.github.cq61tech.rkm.** { *; }

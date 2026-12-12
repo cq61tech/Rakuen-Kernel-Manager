@@ -1,0 +1,39 @@
+package io.github.cq61tech.rkm.root
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import io.github.cq61tech.rkm.data.PrefsManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action ?: return
+        if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_LOCKED_BOOT_COMPLETED) {
+            return
+        }
+        val settings = PrefsManager(context).load()
+        if (!settings.applyOnBoot) return
+
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                if (KernelBridge.checkRoot()) {
+                    KernelBridge.setMaxOnlineCpus(settings.savedMaxOnlineCpus)
+                    KernelBridge.setSchedutilUpLimit(settings.savedSchedutilUpLimit)
+                    KernelBridge.setGpuUnlock598(settings.savedGpuUnlock598)
+                    KernelBridge.setIoScheduler(settings.savedIoScheduler)
+                    KernelBridge.setVmTuning(
+                        settings.savedSwappiness,
+                        settings.savedVfsCachePressure,
+                        settings.savedWatermarkScale
+                    )
+                }
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+}
