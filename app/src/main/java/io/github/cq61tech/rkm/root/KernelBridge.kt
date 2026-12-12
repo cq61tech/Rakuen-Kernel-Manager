@@ -7,6 +7,11 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+data class KernelCheckResult(
+    val isRakuen: Boolean,
+    val detectedVersion: String
+)
+
 data class LiveTelemetry(
     val kernelVersion: String = "Unknown",
     val littleCurMhz: Int = 0,
@@ -45,6 +50,24 @@ object KernelBridge {
         }
     }
 
+    suspend fun checkKernel(): KernelCheckResult = withContext(Dispatchers.IO) {
+        val script = """
+            echo "UNAME=$(uname -r 2>/dev/null)"
+            echo "LV=$(zcat /proc/config.gz 2>/dev/null | grep '^CONFIG_LOCALVERSION=' | head -n 1 | cut -d= -f2- | tr -d '"')"
+        """.trimIndent()
+        val map = mutableMapOf<String, String>()
+        Shell.cmd(script).exec().out.forEach { line ->
+            val idx = line.indexOf('=')
+            if (idx > 0) map[line.substring(0, idx)] = line.substring(idx + 1).trim()
+        }
+        val uname = map["UNAME"].orEmpty().ifBlank { "Unknown" }
+        val lv = map["LV"].orEmpty()
+        val baseVer = uname.substringBefore("-")
+        val realDisplay = if (lv.isNotBlank()) "$baseVer$lv" else uname
+        val isRakuen = lv.contains("rakuen", ignoreCase = true) || uname.contains("rakuen", ignoreCase = true)
+        KernelCheckResult(isRakuen = isRakuen, detectedVersion = realDisplay)
+    }
+
     private fun runCmd(cmd: String): String {
         val res = Shell.cmd(cmd).exec()
         return res.out.joinToString("\n").trim()
@@ -52,7 +75,8 @@ object KernelBridge {
 
     suspend fun readTelemetry(): LiveTelemetry = withContext(Dispatchers.IO) {
         val script = """
-            echo "KVER=$(uname -r)"
+            echo "KVER=$(uname -r 2>/dev/null)"
+            echo "LV=$(zcat /proc/config.gz 2>/dev/null | grep '^CONFIG_LOCALVERSION=' | head -n 1 | cut -d= -f2- | tr -d '"')"
             echo "LCUR=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null)"
             echo "LMAX=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq 2>/dev/null)"
             echo "BCUR=$(cat /sys/devices/system/cpu/cpu4/cpufreq/scaling_cur_freq 2>/dev/null)"
@@ -88,6 +112,10 @@ object KernelBridge {
             }
         }
 
+        val rawUname = map["KVER"].orEmpty().ifBlank { "Linux 4.9" }
+        val lv = map["LV"].orEmpty()
+        val displayKernel = if (lv.isNotBlank()) "${rawUname.substringBefore("-")}$lv" else rawUname
+
         val memTotal = map["MEMT"]?.toIntOrNull() ?: 0
         val memAvail = map["MEMA"]?.toIntOrNull() ?: 0
         val rawIo = map["IOSCH"].orEmpty()
@@ -101,7 +129,7 @@ object KernelBridge {
         val batC = rawBat / 10f
 
         LiveTelemetry(
-            kernelVersion = map["KVER"].orEmpty().ifBlank { "Linux 4.9" },
+            kernelVersion = displayKernel,
             littleCurMhz = (map["LCUR"]?.toIntOrNull() ?: 0) / 1000,
             littleMaxMhz = (map["LMAX"]?.toIntOrNull() ?: 0) / 1000,
             bigCurMhz = (map["BCUR"]?.toIntOrNull() ?: 0) / 1000,

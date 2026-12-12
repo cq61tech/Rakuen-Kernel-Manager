@@ -1,5 +1,9 @@
 package io.github.cq61tech.rkm.ui.screens
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -205,7 +209,7 @@ fun HomeScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Lock: ${telemetry.gpuMaxLockMhz}",
+                            "${strings.lockLabel}: ${telemetry.gpuMaxLockMhz}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -229,7 +233,7 @@ fun HomeScreen(
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                "Thermals",
+                                strings.thermals,
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold
@@ -243,7 +247,7 @@ fun HomeScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Bat: ${"%.1f".format(telemetry.batteryTempC)}°C",
+                            "${strings.batteryShort}: ${"%.1f".format(telemetry.batteryTempC)}°C",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -258,7 +262,7 @@ fun HomeScreen(
                     (telemetry.ramUsedMb.toFloat() / telemetry.ramTotalMb).coerceIn(0f, 1f)
                 } else 0f
                 MetricBarRow(
-                    label = "Memory",
+                    label = strings.memoryLabel,
                     valueText = "${telemetry.ramUsedMb} / ${telemetry.ramTotalMb} MB",
                     fraction = ramFraction
                 )
@@ -274,7 +278,14 @@ private fun SectionCard(
     content: @Composable () -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            ),
         shape = RoundedCornerShape(26.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -327,6 +338,14 @@ private fun MetricBarRow(
     valueText: String,
     fraction: Float
 ) {
+    val animatedFraction by animateFloatAsState(
+        targetValue = fraction,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "metricBar"
+    )
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
@@ -341,7 +360,7 @@ private fun MetricBarRow(
     }
     Spacer(Modifier.height(6.dp))
     LinearProgressIndicator(
-        progress = { fraction },
+        progress = { animatedFraction },
         modifier = Modifier
             .fillMaxWidth()
             .height(8.dp),

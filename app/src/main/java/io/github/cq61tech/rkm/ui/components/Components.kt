@@ -3,7 +3,7 @@ package io.github.cq61tech.rkm.ui.components
 import android.graphics.BitmapFactory
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeveloperBoardOff
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
@@ -32,6 +34,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,6 +52,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -152,15 +156,8 @@ fun FloatingPillDock(
     onSelect: (MainTab) -> Unit,
     settings: AppSettings,
     strings: RkmStrings,
-    visible: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val offsetY by animateDpAsState(
-        targetValue = if (visible) 0.dp else (settings.dockHeightDp + settings.dockBottomOffsetDp + 64).dp,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "dockSlide"
-    )
-
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -178,8 +175,7 @@ fun FloatingPillDock(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(widthFraction)
-                .height(settings.dockHeightDp.dp)
-                .padding(top = 0.dp),
+                .height(settings.dockHeightDp.dp),
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 6.dp,
@@ -201,17 +197,31 @@ fun FloatingPillDock(
                     }
                     val pillColor by animateColorAsState(
                         targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                         label = "pillColor"
                     )
                     val contentColor by animateColorAsState(
                         targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                         label = "contentColor"
+                    )
+                    val itemScale by animateFloatAsState(
+                        targetValue = if (selected) 1f else 0.92f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "dockItemScale"
                     )
 
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = itemScale
+                                scaleY = itemScale
+                            }
                             .clip(CircleShape)
                             .background(pillColor)
                             .clickable(
@@ -247,8 +257,6 @@ fun FloatingPillDock(
             }
         }
     }
-    // Keep offsetY used cleanly
-    if (offsetY > 1000.dp) Spacer(Modifier.height(0.dp))
 }
 
 @Composable
@@ -302,10 +310,92 @@ fun NoRootScreen(
                 modifier = Modifier.height(50.dp)
             ) {
                 Text(
-                    text = strings.retryRoot,
+                    text = strings.retry,
                     modifier = Modifier.padding(horizontal = 16.dp),
                     fontWeight = FontWeight.SemiBold
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun NoKernelScreen(
+    strings: RkmStrings,
+    detectedKernel: String,
+    onRetry: () -> Unit,
+    onDownloadKernel: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(32.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(84.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.errorContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.DeveloperBoardOff,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.size(42.dp)
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+            Text(
+                text = strings.noKernelTitle,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = strings.noKernelDesc,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(16.dp))
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
+                Text(
+                    text = "${strings.detectedKernel}: $detectedKernel",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    textAlign = TextAlign.Center
+                )
+            }
+            Spacer(Modifier.height(28.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = onRetry,
+                    shape = CircleShape,
+                    modifier = Modifier.height(50.dp)
+                ) {
+                    Text(strings.retry, fontWeight = FontWeight.SemiBold)
+                }
+                FilledTonalButton(
+                    onClick = onDownloadKernel,
+                    shape = CircleShape,
+                    modifier = Modifier.height(50.dp)
+                ) {
+                    Icon(Icons.Rounded.OpenInNew, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.downloadKernel, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }

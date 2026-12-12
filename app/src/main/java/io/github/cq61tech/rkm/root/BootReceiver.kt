@@ -20,7 +20,7 @@ class BootReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                if (KernelBridge.checkRoot()) {
+                if (KernelBridge.checkRoot() && KernelBridge.checkKernel().isRakuen) {
                     KernelBridge.setMaxOnlineCpus(settings.savedMaxOnlineCpus)
                     KernelBridge.setSchedutilUpLimit(settings.savedSchedutilUpLimit)
                     KernelBridge.setGpuUnlock598(settings.savedGpuUnlock598)

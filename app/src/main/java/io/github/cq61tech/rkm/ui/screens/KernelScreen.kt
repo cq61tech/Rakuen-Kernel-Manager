@@ -3,6 +3,17 @@ package io.github.cq61tech.rkm.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,6 +69,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.cq61tech.rkm.data.AppSettings
 import io.github.cq61tech.rkm.data.RkmStrings
@@ -88,9 +100,7 @@ fun KernelScreen(
         telemetry = KernelBridge.readTelemetry()
     }
 
-    val activeCategory = selectedCategory
-
-    PredictiveBackHandler(enabled = activeCategory != null) { progress ->
+    PredictiveBackHandler(enabled = selectedCategory != null) { progress ->
         try {
             progress.collect { event ->
                 backProgress = event.progress
@@ -102,88 +112,32 @@ fun KernelScreen(
         }
     }
 
-    if (activeCategory == null) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = 16.dp,
-                bottom = bottomPadding
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                Text(
-                    text = strings.kernelTitle,
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = strings.kernelSubtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(8.dp))
+    AnimatedContent(
+        targetState = selectedCategory,
+        transitionSpec = {
+            val slideSpring = spring<IntOffset>(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            )
+            if (targetState != null) {
+                (slideInHorizontally(slideSpring) { it / 4 } +
+                    fadeIn(tween(220)) +
+                    scaleIn(initialScale = 0.96f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow))) togetherWith
+                    (slideOutHorizontally(slideSpring) { -it / 6 } +
+                        fadeOut(tween(180)) +
+                        scaleOut(targetScale = 0.96f, animationSpec = tween(180)))
+            } else {
+                (slideInHorizontally(slideSpring) { -it / 5 } +
+                    fadeIn(tween(220)) +
+                    scaleIn(initialScale = 0.96f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow))) togetherWith
+                    (slideOutHorizontally(slideSpring) { it / 4 } +
+                        fadeOut(tween(180)) +
+                        scaleOut(targetScale = 0.94f, animationSpec = tween(180)))
             }
-
-            item {
-                CategoryCard(
-                    title = strings.catCpu,
-                    subtitle = strings.catCpuDesc,
-                    icon = Icons.Rounded.Speed,
-                    badge = "${telemetry.bigMaxMhz} MHz"
-                ) { selectedCategory = KernelCategory.CPU }
-            }
-            item {
-                CategoryCard(
-                    title = strings.catGpu,
-                    subtitle = strings.catGpuDesc,
-                    icon = Icons.Rounded.DeveloperBoard,
-                    badge = "Lock: ${telemetry.gpuMaxLockMhz}"
-                ) { selectedCategory = KernelCategory.GPU }
-            }
-            item {
-                CategoryCard(
-                    title = strings.catIo,
-                    subtitle = strings.catIoDesc,
-                    icon = Icons.Rounded.Storage,
-                    badge = telemetry.ioScheduler
-                ) { selectedCategory = KernelCategory.IO }
-            }
-            item {
-                CategoryCard(
-                    title = strings.catMemory,
-                    subtitle = strings.catMemoryDesc,
-                    icon = Icons.Rounded.Memory,
-                    badge = telemetry.zramCompAlgo
-                ) { selectedCategory = KernelCategory.MEMORY }
-            }
-            item {
-                CategoryCard(
-                    title = strings.catBootOta,
-                    subtitle = strings.catBootOtaDesc,
-                    icon = Icons.Rounded.SystemUpdate,
-                    badge = if (settings.applyOnBoot) "Boot ON" else "Boot OFF"
-                ) { selectedCategory = KernelCategory.BOOT_OTA }
-            }
-        }
-    } else {
-        val scale = 1f - (backProgress * 0.08f)
-        val alpha = 1f - (backProgress * 0.25f)
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    this.alpha = alpha
-                }
-        ) {
+        },
+        label = "kernelCategoryTransition"
+    ) { category ->
+        if (category == null) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -191,273 +145,357 @@ fun KernelScreen(
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = 12.dp,
+                    top = 16.dp,
                     bottom = bottomPadding
                 ),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
-                    val title = when (activeCategory) {
-                        KernelCategory.CPU -> strings.catCpu
-                        KernelCategory.GPU -> strings.catGpu
-                        KernelCategory.IO -> strings.catIo
-                        KernelCategory.MEMORY -> strings.catMemory
-                        KernelCategory.BOOT_OTA -> strings.catBootOta
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = {
-                            backProgress = 0f
-                            selectedCategory = null
-                        }) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                        }
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                    Text(
+                        text = strings.kernelTitle,
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = strings.kernelSubtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
                 }
 
-                when (activeCategory) {
-                    KernelCategory.CPU -> {
-                        item {
-                            var maxCores by remember(telemetry.maxOnlineCpus) {
-                                mutableIntStateOf(telemetry.maxOnlineCpus)
-                            }
-                            var upLimit by remember(telemetry.schedutilUpLimit) {
-                                mutableIntStateOf(telemetry.schedutilUpLimit)
-                            }
+                item {
+                    CategoryCard(
+                        title = strings.catCpu,
+                        subtitle = strings.catCpuDesc,
+                        icon = Icons.Rounded.Speed,
+                        badge = "${telemetry.bigMaxMhz} MHz"
+                    ) { selectedCategory = KernelCategory.CPU }
+                }
+                item {
+                    CategoryCard(
+                        title = strings.catGpu,
+                        subtitle = strings.catGpuDesc,
+                        icon = Icons.Rounded.DeveloperBoard,
+                        badge = "${strings.lockLabel}: ${telemetry.gpuMaxLockMhz}"
+                    ) { selectedCategory = KernelCategory.GPU }
+                }
+                item {
+                    CategoryCard(
+                        title = strings.catIo,
+                        subtitle = strings.catIoDesc,
+                        icon = Icons.Rounded.Storage,
+                        badge = telemetry.ioScheduler
+                    ) { selectedCategory = KernelCategory.IO }
+                }
+                item {
+                    CategoryCard(
+                        title = strings.catMemory,
+                        subtitle = strings.catMemoryDesc,
+                        icon = Icons.Rounded.Memory,
+                        badge = telemetry.zramCompAlgo
+                    ) { selectedCategory = KernelCategory.MEMORY }
+                }
+                item {
+                    CategoryCard(
+                        title = strings.catBootOta,
+                        subtitle = strings.catBootOtaDesc,
+                        icon = Icons.Rounded.SystemUpdate,
+                        badge = if (settings.applyOnBoot) "Boot ON" else "Boot OFF"
+                    ) { selectedCategory = KernelCategory.BOOT_OTA }
+                }
+            }
+        } else {
+            val scale = 1f - (backProgress * 0.08f)
+            val alpha = 1f - (backProgress * 0.25f)
+            val shiftX = backProgress * 48f
 
-                            TweakCard(title = "Exynos Hotplug & Schedutil") {
-                                SliderHeader("Max Online CPUs", "$maxCores cores")
-                                Slider(
-                                    value = maxCores.toFloat(),
-                                    onValueChange = { maxCores = it.roundToInt() },
-                                    valueRange = 4f..8f,
-                                    steps = 3,
-                                    onValueChangeFinished = {
-                                        onUpdateSettings(settings.copy(savedMaxOnlineCpus = maxCores))
-                                        scope.launch {
-                                            KernelBridge.setMaxOnlineCpus(maxCores)
-                                            telemetry = KernelBridge.readTelemetry()
-                                            onShowMessage("Max CPUs: $maxCores")
-                                        }
-                                    }
-                                )
-                                Spacer(Modifier.height(14.dp))
-                                SliderHeader("schedutil up_rate_limit", "$upLimit us")
-                                Slider(
-                                    value = upLimit.toFloat(),
-                                    onValueChange = { upLimit = (it / 500f).roundToInt() * 500 },
-                                    valueRange = 500f..5000f,
-                                    onValueChangeFinished = {
-                                        onUpdateSettings(settings.copy(savedSchedutilUpLimit = upLimit))
-                                        scope.launch {
-                                            KernelBridge.setSchedutilUpLimit(upLimit)
-                                            telemetry = KernelBridge.readTelemetry()
-                                            onShowMessage("up_rate_limit: $upLimit us")
-                                        }
-                                    }
-                                )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = shiftX
+                        this.alpha = alpha
+                    }
+            ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 12.dp,
+                        bottom = bottomPadding
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    item {
+                        val title = when (category) {
+                            KernelCategory.CPU -> strings.catCpu
+                            KernelCategory.GPU -> strings.catGpu
+                            KernelCategory.IO -> strings.catIo
+                            KernelCategory.MEMORY -> strings.catMemory
+                            KernelCategory.BOOT_OTA -> strings.catBootOta
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = {
+                                backProgress = 0f
+                                selectedCategory = null
+                            }) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                             }
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
 
-                    KernelCategory.GPU -> {
-                        item {
-                            var hsl by remember(telemetry.gpuHighspeedLoad) {
-                                mutableIntStateOf(telemetry.gpuHighspeedLoad)
-                            }
-                            var poll by remember(telemetry.gpuPollingMs) {
-                                mutableIntStateOf(telemetry.gpuPollingMs)
-                            }
+                    when (category) {
+                        KernelCategory.CPU -> {
+                            item {
+                                var maxCores by remember(telemetry.maxOnlineCpus) {
+                                    mutableIntStateOf(telemetry.maxOnlineCpus)
+                                }
+                                var upLimit by remember(telemetry.schedutilUpLimit) {
+                                    mutableIntStateOf(telemetry.schedutilUpLimit)
+                                }
 
-                            TweakCard(title = "Mali-G72 MP18") {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(strings.gpuUnlock598, style = MaterialTheme.typography.titleMedium)
-                                        Text(
-                                            strings.gpuUnlock598Desc,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Spacer(Modifier.width(12.dp))
-                                    Switch(
-                                        checked = settings.savedGpuUnlock598,
-                                        onCheckedChange = { enabled ->
-                                            onUpdateSettings(settings.copy(savedGpuUnlock598 = enabled))
+                                TweakCard(title = "Exynos Hotplug & Schedutil") {
+                                    SliderHeader("Max Online CPUs", "$maxCores ${strings.coresUnit}")
+                                    Slider(
+                                        value = maxCores.toFloat(),
+                                        onValueChange = { maxCores = it.roundToInt() },
+                                        valueRange = 4f..8f,
+                                        steps = 3,
+                                        onValueChangeFinished = {
+                                            onUpdateSettings(settings.copy(savedMaxOnlineCpus = maxCores))
                                             scope.launch {
-                                                KernelBridge.setGpuUnlock598(enabled)
+                                                KernelBridge.setMaxOnlineCpus(maxCores)
                                                 telemetry = KernelBridge.readTelemetry()
-                                                onShowMessage(if (enabled) "598 MHz unlocked" else "572 MHz stock cap")
+                                                onShowMessage("Max CPUs: $maxCores")
+                                            }
+                                        }
+                                    )
+                                    Spacer(Modifier.height(14.dp))
+                                    SliderHeader("schedutil up_rate_limit", "$upLimit us")
+                                    Slider(
+                                        value = upLimit.toFloat(),
+                                        onValueChange = { upLimit = (it / 500f).roundToInt() * 500 },
+                                        valueRange = 500f..5000f,
+                                        onValueChangeFinished = {
+                                            onUpdateSettings(settings.copy(savedSchedutilUpLimit = upLimit))
+                                            scope.launch {
+                                                KernelBridge.setSchedutilUpLimit(upLimit)
+                                                telemetry = KernelBridge.readTelemetry()
+                                                onShowMessage("up_rate_limit: $upLimit us")
                                             }
                                         }
                                     )
                                 }
-                                Spacer(Modifier.height(16.dp))
-                                SliderHeader("highspeed_load", "$hsl%")
-                                Slider(
-                                    value = hsl.toFloat(),
-                                    onValueChange = { hsl = it.roundToInt() },
-                                    valueRange = 55f..95f,
-                                    onValueChangeFinished = {
-                                        scope.launch {
-                                            KernelBridge.setGpuDvfs(hsl, poll)
-                                            onShowMessage("GPU DVFS: $hsl% / ${poll}ms")
-                                        }
-                                    }
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                SliderHeader("polling_speed", "$poll ms")
-                                Slider(
-                                    value = poll.toFloat(),
-                                    onValueChange = { poll = (it / 5f).roundToInt() * 5 },
-                                    valueRange = 10f..60f,
-                                    onValueChangeFinished = {
-                                        scope.launch {
-                                            KernelBridge.setGpuDvfs(hsl, poll)
-                                            onShowMessage("GPU DVFS: $hsl% / ${poll}ms")
-                                        }
-                                    }
-                                )
                             }
                         }
-                    }
 
-                    KernelCategory.IO -> {
-                        item {
-                            TweakCard(title = "Block Scheduler") {
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    val scheds = telemetry.availableIoSchedulers.ifEmpty {
-                                        listOf("deadline", "cfq", "noop")
-                                    }
-                                    scheds.forEach { sched ->
-                                        FilterChip(
-                                            selected = sched == telemetry.ioScheduler,
-                                            onClick = {
-                                                onUpdateSettings(settings.copy(savedIoScheduler = sched))
-                                                scope.launch {
-                                                    KernelBridge.setIoScheduler(sched)
-                                                    telemetry = KernelBridge.readTelemetry()
-                                                    onShowMessage("I/O: $sched")
-                                                }
-                                            },
-                                            label = { Text(sched) }
-                                        )
-                                    }
+                        KernelCategory.GPU -> {
+                            item {
+                                var hsl by remember(telemetry.gpuHighspeedLoad) {
+                                    mutableIntStateOf(telemetry.gpuHighspeedLoad)
                                 }
-                            }
-                        }
-                    }
-
-                    KernelCategory.MEMORY -> {
-                        item {
-                            var swap by remember(telemetry.swappiness) { mutableIntStateOf(telemetry.swappiness) }
-                            var vfs by remember(telemetry.vfsCachePressure) { mutableIntStateOf(telemetry.vfsCachePressure) }
-                            var wmark by remember(telemetry.watermarkScale) { mutableIntStateOf(telemetry.watermarkScale) }
-
-                            TweakCard(title = "VM & ZRAM (${telemetry.zramCompAlgo})") {
-                                SliderHeader("vm.swappiness", "$swap")
-                                Slider(
-                                    value = swap.toFloat(),
-                                    onValueChange = { swap = it.roundToInt() },
-                                    valueRange = 10f..140f,
-                                    onValueChangeFinished = {
-                                        onUpdateSettings(settings.copy(savedSwappiness = swap))
-                                        scope.launch { KernelBridge.setVmTuning(swap, vfs, wmark) }
-                                    }
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                SliderHeader("vfs_cache_pressure", "$vfs")
-                                Slider(
-                                    value = vfs.toFloat(),
-                                    onValueChange = { vfs = it.roundToInt() },
-                                    valueRange = 20f..150f,
-                                    onValueChangeFinished = {
-                                        onUpdateSettings(settings.copy(savedVfsCachePressure = vfs))
-                                        scope.launch { KernelBridge.setVmTuning(swap, vfs, wmark) }
-                                    }
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                SliderHeader("watermark_scale_factor", "$wmark")
-                                Slider(
-                                    value = wmark.toFloat(),
-                                    onValueChange = { wmark = it.roundToInt() },
-                                    valueRange = 10f..100f,
-                                    onValueChangeFinished = {
-                                        onUpdateSettings(settings.copy(savedWatermarkScale = wmark))
-                                        scope.launch { KernelBridge.setVmTuning(swap, vfs, wmark) }
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    KernelCategory.BOOT_OTA -> {
-                        item {
-                            var releaseInfo by remember { mutableStateOf("") }
-
-                            TweakCard(title = strings.catBootOta) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(strings.applyOnBoot, style = MaterialTheme.typography.titleMedium)
-                                        Text(
-                                            strings.applyOnBootDesc,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Spacer(Modifier.width(12.dp))
-                                    Switch(
-                                        checked = settings.applyOnBoot,
-                                        onCheckedChange = {
-                                            onUpdateSettings(settings.copy(applyOnBoot = it))
-                                        }
-                                    )
+                                var poll by remember(telemetry.gpuPollingMs) {
+                                    mutableIntStateOf(telemetry.gpuPollingMs)
                                 }
-                                Spacer(Modifier.height(20.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Button(onClick = {
-                                        scope.launch {
-                                            releaseInfo = KernelBridge.fetchLatestKernelRelease()
-                                        }
-                                    }) {
-                                        Text(strings.checkUpdates)
-                                    }
-                                    FilledTonalButton(onClick = {
-                                        context.startActivity(
-                                            Intent(
-                                                Intent.ACTION_VIEW,
-                                                Uri.parse("https://github.com/cq61tech/rakuen-9810-kernel/releases")
+
+                                TweakCard(title = "Mali-G72 MP18") {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(strings.gpuUnlock598, style = MaterialTheme.typography.titleMedium)
+                                            Text(
+                                                strings.gpuUnlock598Desc,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
+                                        }
+                                        Spacer(Modifier.width(12.dp))
+                                        Switch(
+                                            checked = settings.savedGpuUnlock598,
+                                            onCheckedChange = { enabled ->
+                                                onUpdateSettings(settings.copy(savedGpuUnlock598 = enabled))
+                                                scope.launch {
+                                                    KernelBridge.setGpuUnlock598(enabled)
+                                                    telemetry = KernelBridge.readTelemetry()
+                                                    onShowMessage(if (enabled) "598 MHz" else "572 MHz")
+                                                }
+                                            }
                                         )
-                                    }) {
-                                        Icon(Icons.Rounded.OpenInNew, null, Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(strings.openReleases)
+                                    }
+                                    Spacer(Modifier.height(16.dp))
+                                    SliderHeader("highspeed_load", "$hsl%")
+                                    Slider(
+                                        value = hsl.toFloat(),
+                                        onValueChange = { hsl = it.roundToInt() },
+                                        valueRange = 55f..95f,
+                                        onValueChangeFinished = {
+                                            scope.launch {
+                                                KernelBridge.setGpuDvfs(hsl, poll)
+                                                onShowMessage("GPU DVFS: $hsl% / ${poll}ms")
+                                            }
+                                        }
+                                    )
+                                    Spacer(Modifier.height(12.dp))
+                                    SliderHeader("polling_speed", "$poll ms")
+                                    Slider(
+                                        value = poll.toFloat(),
+                                        onValueChange = { poll = (it / 5f).roundToInt() * 5 },
+                                        valueRange = 10f..60f,
+                                        onValueChangeFinished = {
+                                            scope.launch {
+                                                KernelBridge.setGpuDvfs(hsl, poll)
+                                                onShowMessage("GPU DVFS: $hsl% / ${poll}ms")
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        KernelCategory.IO -> {
+                            item {
+                                TweakCard(title = "Block Scheduler") {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        val scheds = telemetry.availableIoSchedulers.ifEmpty {
+                                            listOf("deadline", "cfq", "noop")
+                                        }
+                                        scheds.forEach { sched ->
+                                            FilterChip(
+                                                selected = sched == telemetry.ioScheduler,
+                                                onClick = {
+                                                    onUpdateSettings(settings.copy(savedIoScheduler = sched))
+                                                    scope.launch {
+                                                        KernelBridge.setIoScheduler(sched)
+                                                        telemetry = KernelBridge.readTelemetry()
+                                                        onShowMessage("I/O: $sched")
+                                                    }
+                                                },
+                                                label = { Text(sched) }
+                                            )
+                                        }
                                     }
                                 }
-                                if (releaseInfo.isNotBlank()) {
-                                    Spacer(Modifier.height(12.dp))
-                                    Text(
-                                        text = "${strings.latestRelease}: $releaseInfo",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.primary
+                            }
+                        }
+
+                        KernelCategory.MEMORY -> {
+                            item {
+                                var swap by remember(telemetry.swappiness) { mutableIntStateOf(telemetry.swappiness) }
+                                var vfs by remember(telemetry.vfsCachePressure) { mutableIntStateOf(telemetry.vfsCachePressure) }
+                                var wmark by remember(telemetry.watermarkScale) { mutableIntStateOf(telemetry.watermarkScale) }
+
+                                TweakCard(title = "VM & ZRAM (${telemetry.zramCompAlgo})") {
+                                    SliderHeader("vm.swappiness", "$swap")
+                                    Slider(
+                                        value = swap.toFloat(),
+                                        onValueChange = { swap = it.roundToInt() },
+                                        valueRange = 10f..140f,
+                                        onValueChangeFinished = {
+                                            onUpdateSettings(settings.copy(savedSwappiness = swap))
+                                            scope.launch { KernelBridge.setVmTuning(swap, vfs, wmark) }
+                                        }
                                     )
+                                    Spacer(Modifier.height(12.dp))
+                                    SliderHeader("vfs_cache_pressure", "$vfs")
+                                    Slider(
+                                        value = vfs.toFloat(),
+                                        onValueChange = { vfs = it.roundToInt() },
+                                        valueRange = 20f..150f,
+                                        onValueChangeFinished = {
+                                            onUpdateSettings(settings.copy(savedVfsCachePressure = vfs))
+                                            scope.launch { KernelBridge.setVmTuning(swap, vfs, wmark) }
+                                        }
+                                    )
+                                    Spacer(Modifier.height(12.dp))
+                                    SliderHeader("watermark_scale_factor", "$wmark")
+                                    Slider(
+                                        value = wmark.toFloat(),
+                                        onValueChange = { wmark = it.roundToInt() },
+                                        valueRange = 10f..100f,
+                                        onValueChangeFinished = {
+                                            onUpdateSettings(settings.copy(savedWatermarkScale = wmark))
+                                            scope.launch { KernelBridge.setVmTuning(swap, vfs, wmark) }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        KernelCategory.BOOT_OTA -> {
+                            item {
+                                var releaseInfo by remember { mutableStateOf("") }
+
+                                TweakCard(title = strings.catBootOta) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(strings.applyOnBoot, style = MaterialTheme.typography.titleMedium)
+                                            Text(
+                                                strings.applyOnBootDesc,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Spacer(Modifier.width(12.dp))
+                                        Switch(
+                                            checked = settings.applyOnBoot,
+                                            onCheckedChange = {
+                                                onUpdateSettings(settings.copy(applyOnBoot = it))
+                                            }
+                                        )
+                                    }
+                                    Spacer(Modifier.height(20.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Button(onClick = {
+                                            scope.launch {
+                                                releaseInfo = KernelBridge.fetchLatestKernelRelease()
+                                            }
+                                        }) {
+                                            Text(strings.checkUpdates)
+                                        }
+                                        FilledTonalButton(onClick = {
+                                            context.startActivity(
+                                                Intent(
+                                                    Intent.ACTION_VIEW,
+                                                    Uri.parse("https://github.com/cq61tech/rakuen-9810-kernel/releases")
+                                                )
+                                            )
+                                        }) {
+                                            Icon(Icons.Rounded.OpenInNew, null, Modifier.size(16.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(strings.openReleases)
+                                        }
+                                    }
+                                    if (releaseInfo.isNotBlank()) {
+                                        Spacer(Modifier.height(12.dp))
+                                        Text(
+                                            text = "${strings.latestRelease}: $releaseInfo",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                 }
                             }
                         }

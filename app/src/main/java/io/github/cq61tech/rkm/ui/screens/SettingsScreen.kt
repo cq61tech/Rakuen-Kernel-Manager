@@ -3,6 +3,12 @@ package io.github.cq61tech.rkm.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.cq61tech.rkm.data.AppSettings
 import io.github.cq61tech.rkm.data.RkmStrings
@@ -80,7 +87,7 @@ fun SettingsScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item {
+        item(key = "header") {
             Text(
                 text = strings.settingsTitle,
                 style = MaterialTheme.typography.headlineLarge,
@@ -105,9 +112,12 @@ fun SettingsScreen(
             )
         }
 
-        if (matches(strings.languageTitle, "dil", "language", "english", "türkçe")) {
-            item {
-                SettingsCard(title = strings.languageTitle) {
+        if (matches(strings.languageTitle, "dil", "language", "english", "türkçe", "язык", "русский")) {
+            item(key = "language") {
+                SettingsCard(
+                    title = strings.languageTitle,
+                    modifier = Modifier.animateItem()
+                ) {
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -115,7 +125,8 @@ fun SettingsScreen(
                         val langs = listOf(
                             "system" to strings.systemDefault,
                             "en" to "English",
-                            "tr" to "Türkçe"
+                            "tr" to "Türkçe",
+                            "ru" to "Русский"
                         )
                         langs.forEach { (code, label) ->
                             FilterChip(
@@ -129,9 +140,12 @@ fun SettingsScreen(
             }
         }
 
-        if (matches(strings.appearanceTitle, "monet", "amoled", "tema", "theme", "dark", "light", "siyah")) {
-            item {
-                SettingsCard(title = strings.appearanceTitle) {
+        if (matches(strings.appearanceTitle, "monet", "amoled", "tema", "theme", "dark", "light", "siyah", "тема", "внешний")) {
+            item(key = "appearance") {
+                SettingsCard(
+                    title = strings.appearanceTitle,
+                    modifier = Modifier.animateItem()
+                ) {
                     val modes = listOf(
                         ThemeMode.SYSTEM to strings.themeSystem,
                         ThemeMode.LIGHT to strings.themeLight,
@@ -165,9 +179,12 @@ fun SettingsScreen(
             }
         }
 
-        if (matches(strings.bottomPanelTitle, "dock", "yüzen", "floating", "panel", "opaklık", "genişlik")) {
-            item {
-                SettingsCard(title = strings.bottomPanelTitle) {
+        if (matches(strings.bottomPanelTitle, "dock", "yüzen", "floating", "panel", "opaklık", "genişlik", "док", "панель")) {
+            item(key = "dock") {
+                SettingsCard(
+                    title = strings.bottomPanelTitle,
+                    modifier = Modifier.animateItem()
+                ) {
                     SettingsSwitchRow(
                         title = strings.floatingDock,
                         subtitle = strings.floatingDockDesc,
@@ -175,7 +192,15 @@ fun SettingsScreen(
                         onCheckedChange = { onUpdate(settings.copy(floatingDock = it)) }
                     )
 
-                    AnimatedVisibility(visible = settings.floatingDock) {
+                    val sizeSpring = spring<IntSize>(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                    AnimatedVisibility(
+                        visible = settings.floatingDock,
+                        enter = expandVertically(sizeSpring) + fadeIn(),
+                        exit = shrinkVertically(sizeSpring) + fadeOut()
+                    ) {
                         Column {
                             Spacer(Modifier.height(14.dp))
                             DockSliderRow(
@@ -233,9 +258,12 @@ fun SettingsScreen(
             }
         }
 
-        if (matches(strings.creditsTitle, "cq61tech", "github", "credits", "hakkında")) {
-            item {
-                SettingsCard(title = strings.creditsTitle) {
+        if (matches(strings.creditsTitle, "cq61tech", "github", "credits", "hakkında", "о приложении")) {
+            item(key = "credits") {
+                SettingsCard(
+                    title = strings.creditsTitle,
+                    modifier = Modifier.animateItem()
+                ) {
                     Text(
                         text = strings.creditsBody,
                         style = MaterialTheme.typography.titleMedium,
@@ -270,10 +298,11 @@ fun SettingsScreen(
 @Composable
 private fun SettingsCard(
     title: String,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(26.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
