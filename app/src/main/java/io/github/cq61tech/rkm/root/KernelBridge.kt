@@ -12,8 +12,28 @@ data class KernelCheckResult(
     val detectedVersion: String
 )
 
+data class GitHubReleaseInfo(
+    val tagName: String = "",
+    val title: String = "",
+    val body: String = "",
+    val htmlUrl: String = "",
+    val publishedAt: String = "",
+    val assetUrl: String = "",
+    val assetName: String = "",
+    val error: String? = null
+)
+
 data class LiveTelemetry(
     val kernelVersion: String = "Unknown",
+    val localVersion: String = "",
+    val kernelTag: String = "v1.2",
+    val kernelEdition: String = "",
+    val kernelVariant: String = "",
+    val deviceCodename: String = "Exynos 9810",
+    val tickRateHz: Int = 250,
+    val ksuEnabled: Boolean = false,
+    val susfsEnabled: Boolean = false,
+    val audioCodecReady: Boolean = true,
     val littleCurMhz: Int = 0,
     val littleMaxMhz: Int = 0,
     val bigCurMhz: Int = 0,
@@ -41,6 +61,8 @@ data class LiveTelemetry(
 object KernelBridge {
 
     private const val MALI = "/sys/devices/platform/17500000.mali"
+    const val KERNEL_REPO = "cq61tech/rakuen-9810-kernel"
+    const val MANAGER_REPO = "cq61tech/Rakuen-Kernel-Manager"
 
     suspend fun checkRoot(): Boolean = withContext(Dispatchers.IO) {
         try {
@@ -73,10 +95,51 @@ object KernelBridge {
         return res.out.joinToString("\n").trim()
     }
 
+    private fun parseKernelTag(lv: String): String {
+        val explicit = Regex("v\\d+(?:\\.\\d+)+", RegexOption.IGNORE_CASE).find(lv)?.value
+        if (!explicit.isNullOrBlank()) return explicit.lowercase()
+        if (lv.contains("Modern", ignoreCase = true) || lv.contains("Legacy", ignoreCase = true)) {
+            return "v1.2"
+        }
+        if (lv.contains("Rakuen", ignoreCase = true)) return "v1.0/v1.1"
+        return "Custom"
+    }
+
+    private fun parseEdition(lv: String): String = when {
+        lv.contains("Modern", ignoreCase = true) -> "MODERN"
+        lv.contains("Legacy", ignoreCase = true) -> "LEGACY"
+        else -> ""
+    }
+
+    private fun parseVariant(lv: String, ksu: Boolean, susfs: Boolean): String = when {
+        lv.contains("SuSFS", ignoreCase = true) || susfs -> "SUSFS"
+        lv.contains("BakaSU", ignoreCase = true) || ksu -> "BAKASU"
+        lv.contains("Vanilla", ignoreCase = true) -> "VANILLA"
+        else -> ""
+    }
+
+    fun isNewerVersion(current: String, latest: String): Boolean {
+        val curParts = Regex("\\d+").findAll(current).map { it.value.toIntOrNull() ?: 0 }.toList()
+        val latParts = Regex("\\d+").findAll(latest).map { it.value.toIntOrNull() ?: 0 }.toList()
+        if (curParts.isEmpty() || latParts.isEmpty()) return false
+        val maxLen = maxOf(curParts.size, latParts.size)
+        for (i in 0 until maxLen) {
+            val c = curParts.getOrElse(i) { 0 }
+            val l = latParts.getOrElse(i) { 0 }
+            if (l != c) return l > c
+        }
+        return false
+    }
+
     suspend fun readTelemetry(): LiveTelemetry = withContext(Dispatchers.IO) {
         val script = """
             echo "KVER=$(uname -r 2>/dev/null)"
             echo "LV=$(zcat /proc/config.gz 2>/dev/null | grep '^CONFIG_LOCALVERSION=' | head -n 1 | cut -d= -f2- | tr -d '"')"
+            echo "DEV=$(getprop ro.product.device 2>/dev/null)"
+            echo "HZ=$(zcat /proc/config.gz 2>/dev/null | grep -E '^CONFIG_HZ=[0-9]+' | head -n 1 | cut -d= -f2)"
+            echo "KSU=$(zcat /proc/config.gz 2>/dev/null | grep -c '^CONFIG_KSU=y')"
+            echo "SUSFS=$(zcat /proc/config.gz 2>/dev/null | grep -c '^CONFIG_KSU_SUSFS=y')"
+            echo "CODEC=$([ -e /sys/bus/spi/devices/spi2.0/driver ] && echo 1 || echo 0)"
             echo "LCUR=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null)"
             echo "LMAX=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq 2>/dev/null)"
             echo "BCUR=$(cat /sys/devices/system/cpu/cpu4/cpufreq/scaling_cur_freq 2>/dev/null)"
@@ -112,9 +175,11 @@ object KernelBridge {
             }
         }
 
-        val rawUname = map["KVER"].orEmpty().ifBlank { "Linux 4.9" }
+        val rawUname = map["KVER"].orEmpty().ifBlank { "4.9.337" }
         val lv = map["LV"].orEmpty()
         val displayKernel = if (lv.isNotBlank()) "${rawUname.substringBefore("-")}$lv" else rawUname
+        val ksuOn = (map["KSU"]?.toIntOrNull() ?: 0) > 0
+        val susfsOn = (map["SUSFS"]?.toIntOrNull() ?: 0) > 0
 
         val memTotal = map["MEMT"]?.toIntOrNull() ?: 0
         val memAvail = map["MEMA"]?.toIntOrNull() ?: 0
@@ -130,6 +195,15 @@ object KernelBridge {
 
         LiveTelemetry(
             kernelVersion = displayKernel,
+            localVersion = lv,
+            kernelTag = parseKernelTag(lv),
+            kernelEdition = parseEdition(lv),
+            kernelVariant = parseVariant(lv, ksuOn, susfsOn),
+            deviceCodename = map["DEV"].orEmpty().ifBlank { "Exynos 9810" },
+            tickRateHz = map["HZ"]?.toIntOrNull() ?: 250,
+            ksuEnabled = ksuOn,
+            susfsEnabled = susfsOn,
+            audioCodecReady = map["CODEC"] != "0",
             littleCurMhz = (map["LCUR"]?.toIntOrNull() ?: 0) / 1000,
             littleMaxMhz = (map["LMAX"]?.toIntOrNull() ?: 0) / 1000,
             bigCurMhz = (map["BCUR"]?.toIntOrNull() ?: 0) / 1000,
@@ -220,12 +294,23 @@ object KernelBridge {
         }
     }
 
-    suspend fun fetchLatestKernelRelease(): String = withContext(Dispatchers.IO) {
+    suspend fun rebootDevice(mode: String) = withContext(Dispatchers.IO) {
+        when (mode) {
+            "recovery" -> runCmd("svc power reboot recovery || reboot recovery")
+            "download" -> runCmd("svc power reboot download || reboot download")
+            else -> runCmd("svc power reboot || reboot")
+        }
+    }
+
+    suspend fun fetchLatestRelease(
+        repo: String,
+        preferredKeywords: List<String> = emptyList()
+    ): GitHubReleaseInfo = withContext(Dispatchers.IO) {
         try {
-            val conn = (URL("https://api.github.com/repos/cq61tech/rakuen-9810-kernel/releases/latest")
+            val conn = (URL("https://api.github.com/repos/$repo/releases/latest")
                 .openConnection() as HttpURLConnection).apply {
-                connectTimeout = 6000
-                readTimeout = 6000
+                connectTimeout = 7000
+                readTimeout = 7000
                 setRequestProperty("Accept", "application/vnd.github+json")
                 setRequestProperty("User-Agent", "RakuenKernelManager")
             }
@@ -234,13 +319,65 @@ object KernelBridge {
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
                 val json = JSONObject(body)
                 val tag = json.optString("tag_name", "")
-                val name = json.optString("name", tag)
-                if (tag.isNotBlank()) "$tag ($name)" else "OK"
+                val name = json.optString("name", tag).ifBlank { tag }
+                val notes = json.optString("body", "").trim()
+                val htmlUrl = json.optString("html_url", "https://github.com/$repo/releases")
+                val published = json.optString("published_at", "").take(10)
+
+                var chosenUrl = ""
+                var chosenName = ""
+                val assets = json.optJSONArray("assets")
+                if (assets != null && assets.length() > 0) {
+                    var bestScore = -1
+                    for (i in 0 until assets.length()) {
+                        val item = assets.optJSONObject(i) ?: continue
+                        val aName = item.optString("name", "")
+                        val aUrl = item.optString("browser_download_url", "")
+                        if (aUrl.isBlank()) continue
+                        var score = 0
+                        preferredKeywords.forEach { kw ->
+                            if (kw.isNotBlank() && aName.contains(kw, ignoreCase = true)) score += 2
+                        }
+                        if (aName.endsWith(".apk", ignoreCase = true) || aName.endsWith(".zip", ignoreCase = true)) {
+                            score += 1
+                        }
+                        if (score > bestScore) {
+                            bestScore = score
+                            chosenUrl = aUrl
+                            chosenName = aName
+                        }
+                    }
+                }
+
+                GitHubReleaseInfo(
+                    tagName = tag,
+                    title = name,
+                    body = notes,
+                    htmlUrl = htmlUrl,
+                    publishedAt = published,
+                    assetUrl = chosenUrl,
+                    assetName = chosenName
+                )
             } else {
-                "HTTP $code"
+                GitHubReleaseInfo(
+                    htmlUrl = "https://github.com/$repo/releases",
+                    error = "HTTP $code"
+                )
             }
         } catch (e: Exception) {
-            e.localizedMessage ?: "Error"
+            GitHubReleaseInfo(
+                htmlUrl = "https://github.com/$repo/releases",
+                error = e.localizedMessage ?: "Network error"
+            )
+        }
+    }
+
+    suspend fun fetchLatestKernelRelease(): String {
+        val info = fetchLatestRelease(KERNEL_REPO)
+        return when {
+            info.error != null -> info.error
+            info.tagName.isNotBlank() -> "${info.tagName} (${info.title})"
+            else -> "OK"
         }
     }
 }
