@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.DeveloperBoard
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Speed
@@ -72,6 +73,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.cq61tech.rkm.data.AppSettings
+import io.github.cq61tech.rkm.data.LedStudioConfig
 import io.github.cq61tech.rkm.data.RkmStrings
 import io.github.cq61tech.rkm.root.KernelBridge
 import io.github.cq61tech.rkm.root.LiveTelemetry
@@ -79,7 +81,7 @@ import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 
-enum class KernelCategory { CPU, GPU, IO, MEMORY, BOOT_OTA }
+enum class KernelCategory { CPU, GPU, LED_STUDIO, IO, MEMORY, BOOT_OTA }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -182,6 +184,15 @@ fun KernelScreen(
                     ) { selectedCategory = KernelCategory.GPU }
                 }
                 item {
+                    val ledCfg = remember(settings.ledConfigJson) { LedStudioConfig.fromJson(settings.ledConfigJson) }
+                    CategoryCard(
+                        title = strings.catLed,
+                        subtitle = strings.catLedDesc,
+                        icon = Icons.Rounded.Lightbulb,
+                        badge = if (ledCfg.enabled || ledCfg.automationEnabled) ledCfg.mode.id.uppercase() else "RGB"
+                    ) { selectedCategory = KernelCategory.LED_STUDIO }
+                }
+                item {
                     CategoryCard(
                         title = strings.catIo,
                         subtitle = strings.catIoDesc,
@@ -237,6 +248,7 @@ fun KernelScreen(
                         val title = when (category) {
                             KernelCategory.CPU -> strings.catCpu
                             KernelCategory.GPU -> strings.catGpu
+                            KernelCategory.LED_STUDIO -> strings.catLed
                             KernelCategory.IO -> strings.catIo
                             KernelCategory.MEMORY -> strings.catMemory
                             KernelCategory.BOOT_OTA -> strings.catBootOta
@@ -366,6 +378,14 @@ fun KernelScreen(
                                     )
                                 }
                             }
+                        }
+
+                        KernelCategory.LED_STUDIO -> {
+                            ledStudioItems(
+                                settings = settings,
+                                onUpdateSettings = onUpdateSettings,
+                                onShowMessage = onShowMessage
+                            )
                         }
 
                         KernelCategory.IO -> {

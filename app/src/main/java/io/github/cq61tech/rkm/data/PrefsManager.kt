@@ -26,7 +26,8 @@ data class AppSettings(
     val savedSwappiness: Int = 100,
     val savedVfsCachePressure: Int = 60,
     val savedWatermarkScale: Int = 20,
-    val savedMaxOnlineCpus: Int = 8
+    val savedMaxOnlineCpus: Int = 8,
+    val ledConfigJson: String = ""
 )
 
 class PrefsManager(context: Context) {
@@ -54,7 +55,8 @@ class PrefsManager(context: Context) {
         savedSwappiness = prefs.getInt("saved_swappiness", 100),
         savedVfsCachePressure = prefs.getInt("saved_vfs", 60),
         savedWatermarkScale = prefs.getInt("saved_watermark", 20),
-        savedMaxOnlineCpus = prefs.getInt("saved_max_cpu", 8)
+        savedMaxOnlineCpus = prefs.getInt("saved_max_cpu", 8),
+        ledConfigJson = prefs.getString("led_config_json", "") ?: ""
     )
 
     fun save(s: AppSettings) {
@@ -80,6 +82,7 @@ class PrefsManager(context: Context) {
             .putInt("saved_vfs", s.savedVfsCachePressure)
             .putInt("saved_watermark", s.savedWatermarkScale)
             .putInt("saved_max_cpu", s.savedMaxOnlineCpus)
+            .putString("led_config_json", s.ledConfigJson)
             .apply()
     }
 }

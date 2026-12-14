@@ -99,7 +99,9 @@ data class RkmStrings(
     val updatesDialogTitle: String,
     val downloadUpdate: String,
     val refresh: String,
-    val releaseNotes: String
+    val releaseNotes: String,
+    val catLed: String,
+    val catLedDesc: String
 )
 
 fun resolveStrings(langPref: String): RkmStrings {
@@ -209,7 +211,9 @@ fun resolveStrings(langPref: String): RkmStrings {
             updatesDialogTitle = "GitHub Güncellemeleri",
             downloadUpdate = "İndir",
             refresh = "Yenile",
-            releaseNotes = "Sürüm notları"
+            releaseNotes = "Sürüm notları",
+            catLed = "LED Stüdyo (RGB)",
+            catLedDesc = "Özgür RGB renk, donanımsal nefes, parti modu, özel kombinasyon ve otomasyon"
         )
 
         "ru" -> RkmStrings(
@@ -309,7 +313,9 @@ fun resolveStrings(langPref: String): RkmStrings {
             updatesDialogTitle = "Обновления GitHub",
             downloadUpdate = "Скачать",
             refresh = "Обновить",
-            releaseNotes = "Список изменений"
+            releaseNotes = "Список изменений",
+            catLed = "LED Студия (RGB)",
+            catLedDesc = "Свободный RGB, аппаратное дыхание, вечеринка, свои сцены и автоматизация"
         )
 
         else -> RkmStrings(
@@ -409,7 +415,9 @@ fun resolveStrings(langPref: String): RkmStrings {
             updatesDialogTitle = "GitHub Updates",
             downloadUpdate = "Download",
             refresh = "Refresh",
-            releaseNotes = "Release notes"
+            releaseNotes = "Release notes",
+            catLed = "LED Studio (RGB)",
+            catLedDesc = "Free RGB mixer, hardware breathe/dual morph, party mode, custom loops & automation"
         )
     }
 }
