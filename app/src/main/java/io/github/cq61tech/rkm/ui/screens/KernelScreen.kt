@@ -189,7 +189,7 @@ fun KernelScreen(
                         title = strings.catLed,
                         subtitle = strings.catLedDesc,
                         icon = Icons.Rounded.Lightbulb,
-                        badge = if (ledCfg.enabled || ledCfg.automationEnabled) ledCfg.mode.id.uppercase() else "RGB"
+                        badge = if (ledCfg.enabled || ledCfg.automationEnabled) "ON" else "OFF"
                     ) { selectedCategory = KernelCategory.LED_STUDIO }
                 }
                 item {

@@ -7,6 +7,10 @@ enum class LedMode(val id: String) {
     SOLID("solid"),
     HW_BREATHE("hw_breathe"),
     HW_DUAL("hw_dual"),
+    AUDIO("audio"),
+    HEARTBEAT("heartbeat"),
+    CANDLE("candle"),
+    POLICE("police"),
     PARTY("party"),
     RAINBOW("rainbow"),
     CUSTOM("custom");
@@ -16,7 +20,18 @@ enum class LedMode(val id: String) {
     }
 }
 
+enum class LedAudioStyle(val id: String) {
+    SPECTRUM("spectrum"),
+    BASS_PULSE("bass_pulse"),
+    BEAT_SHIFT("beat_shift");
+
+    companion object {
+        fun fromId(id: String?): LedAudioStyle = entries.firstOrNull { it.id == id } ?: SPECTRUM
+    }
+}
+
 enum class LedTrigger(val id: String, val hasThreshold: Boolean) {
+    NOTIFICATION("notification", false),
     BATTERY_BELOW("bat_below", true),
     BATTERY_ABOVE("bat_above", true),
     CHARGING("charging", false),
@@ -26,20 +41,21 @@ enum class LedTrigger(val id: String, val hasThreshold: Boolean) {
     SCREEN_ON("screen_on", false);
 
     companion object {
-        fun fromId(id: String?): LedTrigger = entries.firstOrNull { it.id == id } ?: BATTERY_BELOW
+        fun fromId(id: String?): LedTrigger = entries.firstOrNull { it.id == id } ?: NOTIFICATION
     }
 }
 
 enum class LedRuleAction(val id: String) {
+    FLASH("flash"),
     SOLID("solid"),
     HW_BREATHE("hw_breathe"),
-    PARTY("party"),
     STROBE("strobe"),
+    PARTY("party"),
     RAINBOW("rainbow"),
     OFF("off");
 
     companion object {
-        fun fromId(id: String?): LedRuleAction = entries.firstOrNull { it.id == id } ?: SOLID
+        fun fromId(id: String?): LedRuleAction = entries.firstOrNull { it.id == id } ?: FLASH
     }
 }
 
@@ -62,11 +78,12 @@ data class LedAutomationRule(
     val id: String,
     val name: String,
     val enabled: Boolean = true,
-    val trigger: LedTrigger = LedTrigger.BATTERY_BELOW,
+    val trigger: LedTrigger = LedTrigger.NOTIFICATION,
     val threshold: Int = 5,
-    val action: LedRuleAction = LedRuleAction.SOLID,
-    val color: LedRgb = LedRgb(0, 255, 80),
-    val speedMs: Int = 180
+    val appFilter: String = "",
+    val action: LedRuleAction = LedRuleAction.FLASH,
+    val color: LedRgb = LedRgb(0, 240, 255),
+    val speedMs: Int = 90
 )
 
 data class LedStudioConfig(
@@ -74,15 +91,17 @@ data class LedStudioConfig(
     val overrideSystem: Boolean = true,
     val mode: LedMode = LedMode.SOLID,
     val color: LedRgb = LedRgb(180, 0, 255),
+    val secondaryColor: LedRgb = LedRgb(0, 90, 255),
     val brightnessPercent: Int = 100,
     val hwOnMs: Int = 600,
     val hwOffMs: Int = 600,
     val hwRampUpMs: Int = 800,
     val hwRampDownMs: Int = 800,
-    // Dual channel modes: 0 = OFF, 1 = ALWAYS_ON, 2 = BREATHE
     val dualModeR: Int = 2,
     val dualModeG: Int = 0,
     val dualModeB: Int = 1,
+    val audioStyle: LedAudioStyle = LedAudioStyle.SPECTRUM,
+    val audioSensitivity: Int = 65,
     val animSpeedMs: Int = 90,
     val customSmoothBlend: Boolean = true,
     val customSteps: List<LedRgb> = listOf(
@@ -96,10 +115,23 @@ data class LedStudioConfig(
     val rules: List<LedAutomationRule> = defaultRules()
 ) {
     fun needsBackgroundService(): Boolean {
-        if (automationEnabled && rules.any { it.enabled }) return true
+        val hasContinuousRule = automationEnabled &&
+            rules.any { it.enabled && it.trigger != LedTrigger.NOTIFICATION }
+        if (hasContinuousRule) return true
         if (!enabled) return false
-        return mode == LedMode.PARTY || mode == LedMode.RAINBOW || mode == LedMode.CUSTOM
+        return mode in setOf(
+            LedMode.AUDIO,
+            LedMode.HEARTBEAT,
+            LedMode.CANDLE,
+            LedMode.POLICE,
+            LedMode.PARTY,
+            LedMode.RAINBOW,
+            LedMode.CUSTOM
+        )
     }
+
+    fun hasActiveNotificationRule(): Boolean =
+        automationEnabled && rules.any { it.enabled && it.trigger == LedTrigger.NOTIFICATION }
 
     fun toJson(): String {
         val root = JSONObject()
@@ -109,6 +141,9 @@ data class LedStudioConfig(
         root.put("r", color.r)
         root.put("g", color.g)
         root.put("b", color.b)
+        root.put("r2", secondaryColor.r)
+        root.put("g2", secondaryColor.g)
+        root.put("b2", secondaryColor.b)
         root.put("brightnessPercent", brightnessPercent)
         root.put("hwOnMs", hwOnMs)
         root.put("hwOffMs", hwOffMs)
@@ -117,6 +152,8 @@ data class LedStudioConfig(
         root.put("dualModeR", dualModeR)
         root.put("dualModeG", dualModeG)
         root.put("dualModeB", dualModeB)
+        root.put("audioStyle", audioStyle.id)
+        root.put("audioSensitivity", audioSensitivity)
         root.put("animSpeedMs", animSpeedMs)
         root.put("customSmoothBlend", customSmoothBlend)
         root.put("notificationFadeMs", notificationFadeMs)
@@ -138,6 +175,7 @@ data class LedStudioConfig(
                     .put("enabled", rule.enabled)
                     .put("trigger", rule.trigger.id)
                     .put("threshold", rule.threshold)
+                    .put("appFilter", rule.appFilter)
                     .put("action", rule.action.id)
                     .put("r", rule.color.r)
                     .put("g", rule.color.g)
@@ -152,31 +190,34 @@ data class LedStudioConfig(
     companion object {
         fun defaultRules(): List<LedAutomationRule> = listOf(
             LedAutomationRule(
+                id = "rule_notif_flash",
+                name = "Bildirim -> Turkuaz Flaş",
+                enabled = false,
+                trigger = LedTrigger.NOTIFICATION,
+                threshold = 0,
+                appFilter = "",
+                action = LedRuleAction.FLASH,
+                color = LedRgb(0, 240, 255),
+                speedMs = 80
+            ),
+            LedAutomationRule(
                 id = "rule_low_bat",
-                name = "Battery <= 5% -> Green",
+                name = "Pil <= %5 -> Yeşil",
                 enabled = false,
                 trigger = LedTrigger.BATTERY_BELOW,
                 threshold = 5,
+                appFilter = "",
                 action = LedRuleAction.SOLID,
                 color = LedRgb(0, 255, 60),
-                speedMs = 200
-            ),
-            LedAutomationRule(
-                id = "rule_full_bat",
-                name = "Battery >= 95% -> Cyan Breathe",
-                enabled = false,
-                trigger = LedTrigger.BATTERY_ABOVE,
-                threshold = 95,
-                action = LedRuleAction.HW_BREATHE,
-                color = LedRgb(0, 235, 255),
-                speedMs = 400
+                speedMs = 180
             ),
             LedAutomationRule(
                 id = "rule_hot_soc",
-                name = "Temp >= 45C -> Red Strobe",
+                name = "45°C+ -> Kırmızı Flaş",
                 enabled = false,
                 trigger = LedTrigger.TEMP_ABOVE,
                 threshold = 45,
+                appFilter = "",
                 action = LedRuleAction.STROBE,
                 color = LedRgb(255, 20, 0),
                 speedMs = 120
@@ -209,17 +250,18 @@ data class LedStudioConfig(
                         rules.add(
                             LedAutomationRule(
                                 id = o.optString("id", "rule_$i"),
-                                name = o.optString("name", "Rule ${i + 1}"),
+                                name = o.optString("name", "Kural ${i + 1}"),
                                 enabled = o.optBoolean("enabled", true),
                                 trigger = LedTrigger.fromId(o.optString("trigger")),
                                 threshold = o.optInt("threshold", 15),
+                                appFilter = o.optString("appFilter", ""),
                                 action = LedRuleAction.fromId(o.optString("action")),
                                 color = LedRgb(
                                     r = o.optInt("r", 0).coerceIn(0, 255),
                                     g = o.optInt("g", 255).coerceIn(0, 255),
                                     b = o.optInt("b", 80).coerceIn(0, 255)
                                 ),
-                                speedMs = o.optInt("speedMs", 180).coerceIn(30, 2000)
+                                speedMs = o.optInt("speedMs", 120).coerceIn(30, 2000)
                             )
                         )
                     }
@@ -234,6 +276,11 @@ data class LedStudioConfig(
                         g = root.optInt("g", 0).coerceIn(0, 255),
                         b = root.optInt("b", 255).coerceIn(0, 255)
                     ),
+                    secondaryColor = LedRgb(
+                        r = root.optInt("r2", 0).coerceIn(0, 255),
+                        g = root.optInt("g2", 90).coerceIn(0, 255),
+                        b = root.optInt("b2", 255).coerceIn(0, 255)
+                    ),
                     brightnessPercent = root.optInt("brightnessPercent", 100).coerceIn(5, 100),
                     hwOnMs = root.optInt("hwOnMs", 600).coerceIn(50, 3250),
                     hwOffMs = root.optInt("hwOffMs", 600).coerceIn(50, 8000),
@@ -242,6 +289,8 @@ data class LedStudioConfig(
                     dualModeR = root.optInt("dualModeR", 2).coerceIn(0, 2),
                     dualModeG = root.optInt("dualModeG", 0).coerceIn(0, 2),
                     dualModeB = root.optInt("dualModeB", 1).coerceIn(0, 2),
+                    audioStyle = LedAudioStyle.fromId(root.optString("audioStyle")),
+                    audioSensitivity = root.optInt("audioSensitivity", 65).coerceIn(10, 100),
                     animSpeedMs = root.optInt("animSpeedMs", 90).coerceIn(25, 1500),
                     customSmoothBlend = root.optBoolean("customSmoothBlend", true),
                     customSteps = if (steps.isEmpty()) LedStudioConfig().customSteps else steps,

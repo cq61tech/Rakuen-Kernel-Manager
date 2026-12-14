@@ -212,8 +212,8 @@ fun resolveStrings(langPref: String): RkmStrings {
             downloadUpdate = "İndir",
             refresh = "Yenile",
             releaseNotes = "Sürüm notları",
-            catLed = "LED Stüdyo (RGB)",
-            catLedDesc = "Özgür RGB renk, donanımsal nefes, parti modu, özel kombinasyon ve otomasyon"
+            catLed = "LED Işığı",
+            catLedDesc = "LED ışığını dilediğiniz gibi özelleştirin"
         )
 
         "ru" -> RkmStrings(
@@ -314,8 +314,8 @@ fun resolveStrings(langPref: String): RkmStrings {
             downloadUpdate = "Скачать",
             refresh = "Обновить",
             releaseNotes = "Список изменений",
-            catLed = "LED Студия (RGB)",
-            catLedDesc = "Свободный RGB, аппаратное дыхание, вечеринка, свои сцены и автоматизация"
+            catLed = "LED-индикатор",
+            catLedDesc = "Настройте LED-индикатор по своему вкусу"
         )
 
         else -> RkmStrings(
@@ -416,8 +416,8 @@ fun resolveStrings(langPref: String): RkmStrings {
             downloadUpdate = "Download",
             refresh = "Refresh",
             releaseNotes = "Release notes",
-            catLed = "LED Studio (RGB)",
-            catLedDesc = "Free RGB mixer, hardware breathe/dual morph, party mode, custom loops & automation"
+            catLed = "LED Light",
+            catLedDesc = "Customize the LED light however you like"
         )
     }
 }

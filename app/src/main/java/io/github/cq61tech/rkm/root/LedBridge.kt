@@ -41,6 +41,20 @@ object LedBridge {
         return ok
     }
 
+    fun grantAudioPermissionSync(pkg: String) {
+        Shell.cmd(
+            "pm grant $pkg android.permission.RECORD_AUDIO 2>/dev/null; " +
+                "appops set $pkg RECORD_AUDIO allow 2>/dev/null"
+        ).exec()
+    }
+
+    fun allowNotificationListenerSync(pkg: String) {
+        val comp = "$pkg/$pkg.root.LedNotificationListener"
+        Shell.cmd(
+            "cmd notification allow_listener $comp 2>/dev/null"
+        ).exec()
+    }
+
     fun setOverrideSync(enabled: Boolean) {
         if (isRakuenDriver()) {
             Shell.cmd("echo ${if (enabled) 1 else 0} > $NODE_OVERRIDE 2>/dev/null").exec()
