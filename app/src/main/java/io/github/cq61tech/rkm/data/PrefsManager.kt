@@ -27,7 +27,8 @@ data class AppSettings(
     val savedVfsCachePressure: Int = 60,
     val savedWatermarkScale: Int = 20,
     val savedMaxOnlineCpus: Int = 8,
-    val ledConfigJson: String = ""
+    val ledConfigJson: String = "",
+    val powerToolsJson: String = ""
 )
 
 class PrefsManager(context: Context) {
@@ -56,7 +57,8 @@ class PrefsManager(context: Context) {
         savedVfsCachePressure = prefs.getInt("saved_vfs", 60),
         savedWatermarkScale = prefs.getInt("saved_watermark", 20),
         savedMaxOnlineCpus = prefs.getInt("saved_max_cpu", 8),
-        ledConfigJson = prefs.getString("led_config_json", "") ?: ""
+        ledConfigJson = prefs.getString("led_config_json", "") ?: "",
+        powerToolsJson = prefs.getString("power_tools_json", "") ?: ""
     )
 
     fun save(s: AppSettings) {
@@ -83,6 +85,7 @@ class PrefsManager(context: Context) {
             .putInt("saved_watermark", s.savedWatermarkScale)
             .putInt("saved_max_cpu", s.savedMaxOnlineCpus)
             .putString("led_config_json", s.ledConfigJson)
+            .putString("power_tools_json", s.powerToolsJson)
             .apply()
     }
 }

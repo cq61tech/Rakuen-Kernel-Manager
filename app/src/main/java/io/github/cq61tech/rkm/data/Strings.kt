@@ -101,7 +101,9 @@ data class RkmStrings(
     val refresh: String,
     val releaseNotes: String,
     val catLed: String,
-    val catLedDesc: String
+    val catLedDesc: String,
+    val catTools: String,
+    val catToolsDesc: String
 )
 
 fun resolveStrings(langPref: String): RkmStrings {
@@ -213,7 +215,9 @@ fun resolveStrings(langPref: String): RkmStrings {
             refresh = "Yenile",
             releaseNotes = "Sürüm notları",
             catLed = "LED Işığı",
-            catLedDesc = "LED ışığını dilediğiniz gibi özelleştirin"
+            catLedDesc = "LED ışığını dilediğiniz gibi özelleştirin",
+            catTools = "Güç & Araçlar",
+            catToolsDesc = "Wakelock engelleyici, uygulama profilleri, TCP ve loglar"
         )
 
         "ru" -> RkmStrings(
@@ -315,7 +319,9 @@ fun resolveStrings(langPref: String): RkmStrings {
             refresh = "Обновить",
             releaseNotes = "Список изменений",
             catLed = "LED-индикатор",
-            catLedDesc = "Настройте LED-индикатор по своему вкусу"
+            catLedDesc = "Настройте LED-индикатор по своему вкусу",
+            catTools = "Питание и инструменты",
+            catToolsDesc = "Вейклоки, профили приложений, TCP и экспорт логов"
         )
 
         else -> RkmStrings(
@@ -417,7 +423,9 @@ fun resolveStrings(langPref: String): RkmStrings {
             refresh = "Refresh",
             releaseNotes = "Release notes",
             catLed = "LED Light",
-            catLedDesc = "Customize the LED light however you like"
+            catLedDesc = "Customize the LED light however you like",
+            catTools = "Power & Tools",
+            catToolsDesc = "Wakelock blocker, app profiles, TCP and log export"
         )
     }
 }

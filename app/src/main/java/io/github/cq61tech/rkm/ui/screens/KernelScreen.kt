@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.DeveloperBoard
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Storage
@@ -74,6 +75,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.cq61tech.rkm.data.AppSettings
 import io.github.cq61tech.rkm.data.LedStudioConfig
+import io.github.cq61tech.rkm.data.PowerToolsConfig
 import io.github.cq61tech.rkm.data.RkmStrings
 import io.github.cq61tech.rkm.root.KernelBridge
 import io.github.cq61tech.rkm.root.LiveTelemetry
@@ -81,7 +83,7 @@ import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 
-enum class KernelCategory { CPU, GPU, LED_STUDIO, IO, MEMORY, BOOT_OTA }
+enum class KernelCategory { CPU, GPU, LED_STUDIO, POWER_TOOLS, IO, MEMORY, BOOT_OTA }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -193,6 +195,15 @@ fun KernelScreen(
                     ) { selectedCategory = KernelCategory.LED_STUDIO }
                 }
                 item {
+                    val toolsCfg = remember(settings.powerToolsJson) { PowerToolsConfig.fromJson(settings.powerToolsJson) }
+                    CategoryCard(
+                        title = strings.catTools,
+                        subtitle = strings.catToolsDesc,
+                        icon = Icons.Rounded.Tune,
+                        badge = if (toolsCfg.appProfilesEnabled || toolsCfg.blockedWakelocks.isNotEmpty()) "ON" else "TOOLS"
+                    ) { selectedCategory = KernelCategory.POWER_TOOLS }
+                }
+                item {
                     CategoryCard(
                         title = strings.catIo,
                         subtitle = strings.catIoDesc,
@@ -249,6 +260,7 @@ fun KernelScreen(
                             KernelCategory.CPU -> strings.catCpu
                             KernelCategory.GPU -> strings.catGpu
                             KernelCategory.LED_STUDIO -> strings.catLed
+                            KernelCategory.POWER_TOOLS -> strings.catTools
                             KernelCategory.IO -> strings.catIo
                             KernelCategory.MEMORY -> strings.catMemory
                             KernelCategory.BOOT_OTA -> strings.catBootOta
@@ -382,6 +394,14 @@ fun KernelScreen(
 
                         KernelCategory.LED_STUDIO -> {
                             ledStudioItems(
+                                settings = settings,
+                                onUpdateSettings = onUpdateSettings,
+                                onShowMessage = onShowMessage
+                            )
+                        }
+
+                        KernelCategory.POWER_TOOLS -> {
+                            powerToolsItems(
                                 settings = settings,
                                 onUpdateSettings = onUpdateSettings,
                                 onShowMessage = onShowMessage

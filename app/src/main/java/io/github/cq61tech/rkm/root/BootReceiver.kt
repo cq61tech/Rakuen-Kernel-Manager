@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import io.github.cq61tech.rkm.data.LedStudioConfig
+import io.github.cq61tech.rkm.data.PowerToolsConfig
 import io.github.cq61tech.rkm.data.PrefsManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,7 +18,13 @@ class BootReceiver : BroadcastReceiver() {
         }
         val settings = PrefsManager(context).load()
         val ledCfg = LedStudioConfig.fromJson(settings.ledConfigJson)
-        if (!settings.applyOnBoot && !ledCfg.applyLedOnBoot) return
+        val toolsCfg = PowerToolsConfig.fromJson(settings.powerToolsJson)
+        val shouldRun = settings.applyOnBoot ||
+            ledCfg.applyLedOnBoot ||
+            toolsCfg.applyWakelocksOnBoot ||
+            toolsCfg.applyTcpOnBoot ||
+            toolsCfg.applyAppProfilesOnBoot
+        if (!shouldRun) return
 
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
@@ -41,6 +48,15 @@ class BootReceiver : BroadcastReceiver() {
                         } else {
                             LedBridge.applyStaticOrHwConfigSync(ledCfg)
                         }
+                    }
+                    if (toolsCfg.applyWakelocksOnBoot && toolsCfg.blockedWakelocks.isNotEmpty()) {
+                        PowerToolsBridge.applyBlockedWakelocksSync(toolsCfg.blockedWakelocks)
+                    }
+                    if (toolsCfg.applyTcpOnBoot && toolsCfg.savedTcpAlgo.isNotBlank()) {
+                        PowerToolsBridge.setTcpAlgoSync(toolsCfg.savedTcpAlgo)
+                    }
+                    if (toolsCfg.applyAppProfilesOnBoot && toolsCfg.needsService()) {
+                        AppProfileService.sync(context, toolsCfg)
                     }
                 }
             } finally {
