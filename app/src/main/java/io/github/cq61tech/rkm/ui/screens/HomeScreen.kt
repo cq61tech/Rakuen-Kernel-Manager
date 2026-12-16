@@ -338,6 +338,10 @@ fun HomeScreen(
             }
         }
 
+        item(key = "banner") {
+            SkyQuoteBanner(quote = strings.skyQuote)
+        }
+
         item(key = "working_hero") {
             val badgeText = listOf(telemetry.kernelEdition, telemetry.kernelVariant)
                 .filter { it.isNotBlank() }
@@ -731,10 +735,6 @@ fun HomeScreen(
                     fraction = ramFraction
                 )
             }
-        }
-
-        item(key = "banner") {
-            SkyQuoteBanner(quote = strings.skyQuote)
         }
     }
 }
