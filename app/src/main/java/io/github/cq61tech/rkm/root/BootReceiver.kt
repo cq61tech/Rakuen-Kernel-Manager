@@ -3,6 +3,7 @@ package io.github.cq61tech.rkm.root
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import io.github.cq61tech.rkm.data.HardwareControlsConfig
 import io.github.cq61tech.rkm.data.LedStudioConfig
 import io.github.cq61tech.rkm.data.PowerToolsConfig
 import io.github.cq61tech.rkm.data.PrefsManager
@@ -19,11 +20,16 @@ class BootReceiver : BroadcastReceiver() {
         val settings = PrefsManager(context).load()
         val ledCfg = LedStudioConfig.fromJson(settings.ledConfigJson)
         val toolsCfg = PowerToolsConfig.fromJson(settings.powerToolsJson)
+        val hwCfg = HardwareControlsConfig.fromJson(settings.hardwareConfigJson)
+
         val shouldRun = settings.applyOnBoot ||
             ledCfg.applyLedOnBoot ||
             toolsCfg.applyWakelocksOnBoot ||
             toolsCfg.applyTcpOnBoot ||
-            toolsCfg.applyAppProfilesOnBoot
+            toolsCfg.applyAppProfilesOnBoot ||
+            hwCfg.applyHardwareOnBoot ||
+            hwCfg.applyVoltageOnBoot ||
+            hwCfg.chargeLimitEnabled
         if (!shouldRun) return
 
         val pending = goAsync()
@@ -57,6 +63,10 @@ class BootReceiver : BroadcastReceiver() {
                     }
                     if (toolsCfg.applyAppProfilesOnBoot && toolsCfg.needsService()) {
                         AppProfileService.sync(context, toolsCfg)
+                    }
+                    HardwareBridge.applyBootConfigSync(hwCfg)
+                    if (hwCfg.chargeLimitEnabled) {
+                        ChargeLimitService.sync(context, hwCfg)
                     }
                 }
             } finally {

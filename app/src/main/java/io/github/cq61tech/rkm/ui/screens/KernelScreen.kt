@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.DeveloperBoard
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Storage
@@ -76,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import io.github.cq61tech.rkm.data.AppSettings
 import io.github.cq61tech.rkm.data.LedStudioConfig
 import io.github.cq61tech.rkm.data.PowerToolsConfig
+import io.github.cq61tech.rkm.data.HardwareControlsConfig
 import io.github.cq61tech.rkm.data.RkmStrings
 import io.github.cq61tech.rkm.root.KernelBridge
 import io.github.cq61tech.rkm.root.LiveTelemetry
@@ -83,7 +85,7 @@ import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 
-enum class KernelCategory { CPU, GPU, LED_STUDIO, POWER_TOOLS, IO, MEMORY, BOOT_OTA }
+enum class KernelCategory { CPU, GPU, LED_STUDIO, HARDWARE, POWER_TOOLS, IO, MEMORY, BOOT_OTA }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -195,6 +197,15 @@ fun KernelScreen(
                     ) { selectedCategory = KernelCategory.LED_STUDIO }
                 }
                 item {
+                    val hwCfg = remember(settings.hardwareConfigJson) { HardwareControlsConfig.fromJson(settings.hardwareConfigJson) }
+                    CategoryCard(
+                        title = strings.catHardware,
+                        subtitle = strings.catHardwareDesc,
+                        icon = Icons.Rounded.Build,
+                        badge = if (hwCfg.thermalDisable || hwCfg.chargeLimitEnabled) "ON" else "HW"
+                    ) { selectedCategory = KernelCategory.HARDWARE }
+                }
+                item {
                     val toolsCfg = remember(settings.powerToolsJson) { PowerToolsConfig.fromJson(settings.powerToolsJson) }
                     CategoryCard(
                         title = strings.catTools,
@@ -260,6 +271,7 @@ fun KernelScreen(
                             KernelCategory.CPU -> strings.catCpu
                             KernelCategory.GPU -> strings.catGpu
                             KernelCategory.LED_STUDIO -> strings.catLed
+                            KernelCategory.HARDWARE -> strings.catHardware
                             KernelCategory.POWER_TOOLS -> strings.catTools
                             KernelCategory.IO -> strings.catIo
                             KernelCategory.MEMORY -> strings.catMemory
@@ -394,6 +406,14 @@ fun KernelScreen(
 
                         KernelCategory.LED_STUDIO -> {
                             ledStudioItems(
+                                settings = settings,
+                                onUpdateSettings = onUpdateSettings,
+                                onShowMessage = onShowMessage
+                            )
+                        }
+
+                        KernelCategory.HARDWARE -> {
+                            hardwareControlsItems(
                                 settings = settings,
                                 onUpdateSettings = onUpdateSettings,
                                 onShowMessage = onShowMessage

@@ -103,7 +103,9 @@ data class RkmStrings(
     val catLed: String,
     val catLedDesc: String,
     val catTools: String,
-    val catToolsDesc: String
+    val catToolsDesc: String,
+    val catHardware: String,
+    val catHardwareDesc: String
 )
 
 fun resolveStrings(langPref: String): RkmStrings {
@@ -217,7 +219,9 @@ fun resolveStrings(langPref: String): RkmStrings {
             catLed = "LED Işığı",
             catLedDesc = "LED ışığını dilediğiniz gibi özelleştirin",
             catTools = "Güç & Araçlar",
-            catToolsDesc = "Wakelock engelleyici, uygulama profilleri, TCP ve loglar"
+            catToolsDesc = "Wakelock engelleyici, uygulama profilleri, TCP ve loglar",
+            catHardware = "Donanım & Termal",
+            catHardwareDesc = "Termal, voltaj, şarj, titreşim ve ekran kontrolü"
         )
 
         "ru" -> RkmStrings(
@@ -321,7 +325,9 @@ fun resolveStrings(langPref: String): RkmStrings {
             catLed = "LED-индикатор",
             catLedDesc = "Настройте LED-индикатор по своему вкусу",
             catTools = "Питание и инструменты",
-            catToolsDesc = "Вейклоки, профили приложений, TCP и экспорт логов"
+            catToolsDesc = "Вейклоки, профили приложений, TCP и экспорт логов",
+            catHardware = "Железо и нагрев",
+            catHardwareDesc = "Термал, вольтаж, зарядка, вибро и экран"
         )
 
         else -> RkmStrings(
@@ -425,7 +431,9 @@ fun resolveStrings(langPref: String): RkmStrings {
             catLed = "LED Light",
             catLedDesc = "Customize the LED light however you like",
             catTools = "Power & Tools",
-            catToolsDesc = "Wakelock blocker, app profiles, TCP and log export"
+            catToolsDesc = "Wakelock blocker, app profiles, TCP and log export",
+            catHardware = "Hardware & Thermal",
+            catHardwareDesc = "Thermal, voltage, charging, haptics and display"
         )
     }
 }
