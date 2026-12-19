@@ -19,15 +19,15 @@ object KeysBridge {
     private const val THERMAL_DISABLE = "/sys/kernel/rakuen_thermal/disable"
     private const val MALI = "/sys/devices/platform/17500000.mali"
 
-    private val intRegex = Regex("-?\d+")
+    private val intRegex = Regex("""-?\d+""")
     @Volatile private var profileIndex = 0
 
     suspend fun readLiveState(): LiveKeysState = withContext(Dispatchers.IO) {
         val out = Shell.cmd(
-            "echo "OK=\$([ -d $KEYS_DIR ] && echo 1 || echo 0)"",
-            "echo "HM=\$(cat $KEYS_DIR/home_mode 2>/dev/null)"",
-            "echo "BM=\$(cat $KEYS_DIR/bixby_mode 2>/dev/null)"",
-            "if [ -w $TSP_CMD ]; then echo get_pressure_user_level > $TSP_CMD 2>/dev/null; echo "PL=\$(cat $TSP_RES 2>/dev/null)"; fi"
+            "echo \"OK=\$([ -d $KEYS_DIR ] && echo 1 || echo 0)\"",
+            "echo \"HM=\$(cat $KEYS_DIR/home_mode 2>/dev/null)\"",
+            "echo \"BM=\$(cat $KEYS_DIR/bixby_mode 2>/dev/null)\"",
+            "if [ -w $TSP_CMD ]; then echo get_pressure_user_level > $TSP_CMD 2>/dev/null; echo \"PL=\$(cat $TSP_RES 2>/dev/null)\"; fi"
         ).exec().out
 
         val map = out.associate { line ->
@@ -47,7 +47,7 @@ object KeysBridge {
     fun applyConfigSync(cfg: KeysStudioConfig) {
         val pFreq = if (cfg.homePressFreq == 0) 0 else cfg.homePressFreq.coerceIn(1200, 3500)
         val rFreq = if (cfg.homeReleaseFreq == 0) 0 else cfg.homeReleaseFreq.coerceIn(1200, 3500)
-        val cmds = mutableListOf(
+        val cmds = listOf(
             "if [ -d $KEYS_DIR ]; then " +
                 "echo ${cfg.homeMode} > $KEYS_DIR/home_mode; " +
                 "echo ${if (cfg.homeAodWake) 1 else 0} > $KEYS_DIR/home_aod_wake; " +
@@ -83,8 +83,8 @@ object KeysBridge {
     fun findInputDeviceSync(deviceName: String): String? {
         val out = Shell.cmd(
             "for d in /sys/class/input/event*; do " +
-                "n=\$(cat "\$d/device/name" 2>/dev/null); " +
-                "if [ "\$n" = "$deviceName" ]; then echo "/dev/input/\$(basename "\$d")"; break; fi; " +
+                "n=\$(cat \"\$d/device/name\" 2>/dev/null); " +
+                "if [ \"\$n\" = \"$deviceName\" ]; then echo \"/dev/input/\$(basename \"\$d\")\"; break; fi; " +
                 "done"
         ).exec().out
         return out.firstOrNull { it.startsWith("/dev/input/event") }?.trim()

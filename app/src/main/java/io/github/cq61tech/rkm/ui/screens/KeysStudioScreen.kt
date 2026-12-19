@@ -18,7 +18,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -51,8 +54,6 @@ import io.github.cq61tech.rkm.data.KeysStudioConfig
 import io.github.cq61tech.rkm.root.KeyRemapService
 import io.github.cq61tech.rkm.root.KeysBridge
 import io.github.cq61tech.rkm.root.LiveKeysState
-import io.github.cq61tech.rkm.ui.components.SliderHeader
-import io.github.cq61tech.rkm.ui.components.TweakCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -138,7 +139,7 @@ private fun KeysStudioContent(
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (!live.supported) {
-            TweakCard(title = if (isTr) "Kernel v1.2.4+ Gerekli" else "Kernel v1.2.4+ Required") {
+            KeysTweakCard(title = if (isTr) "Kernel v1.2.4+ Gerekli" else "Kernel v1.2.4+ Required") {
                 Text(
                     text = if (isTr) {
                         "/sys/kernel/rakuen_keys bulunamadi. Ekran alti tik-tik haptic motoru ve Bixby kernel yakalamasi icin Rakuen9810Kernel v1.2.4 veya uzerini kur."
@@ -152,7 +153,7 @@ private fun KeysStudioContent(
         }
 
         // === EKRAN ALTI BASINCLI HOME (ONE UI TIK-TIK) ===
-        TweakCard(title = if (isTr) "Ekran Alti Basinc Home (Tik-Tik)" else "Under-Display Pressure Home") {
+        KeysTweakCard(title = if (isTr) "Ekran Alti Basinc Home (Tik-Tik)" else "Under-Display Pressure Home") {
             Text(
                 text = if (isTr) "Calisma Modu" else "Operating Mode",
                 style = MaterialTheme.typography.labelLarge,
@@ -282,7 +283,7 @@ private fun KeysStudioContent(
             }
 
             Spacer(Modifier.height(14.dp))
-            SliderHeader(
+            KeysSliderHeader(
                 if (isTr) "Basinc Hassasiyeti (1=Hassas, 5=Sert)" else "Pressure Sensitivity (1=Light, 5=Firm)",
                 "${cfg.pressureLevel} / 5"
             )
@@ -314,21 +315,21 @@ private fun KeysStudioContent(
                 onCheckedChange = { commit(cfg.copy(homePressEnabled = it)) }
             )
             if (cfg.homePressEnabled) {
-                SliderHeader(if (isTr) "Basma Siddeti" else "Press Intensity", "${cfg.homePressIntensity / 100}%")
+                KeysSliderHeader(if (isTr) "Basma Siddeti" else "Press Intensity", "${cfg.homePressIntensity / 100}%")
                 Slider(
                     value = cfg.homePressIntensity.toFloat(),
                     onValueChange = { cfg = cfg.copy(homePressIntensity = (it / 200f).roundToInt() * 200) },
                     valueRange = 1000f..10000f,
                     onValueChangeFinished = { commit(cfg) }
                 )
-                SliderHeader(if (isTr) "Basma Suresi" else "Press Duration", "${cfg.homePressDuration} ms")
+                KeysSliderHeader(if (isTr) "Basma Suresi" else "Press Duration", "${cfg.homePressDuration} ms")
                 Slider(
                     value = cfg.homePressDuration.toFloat(),
                     onValueChange = { cfg = cfg.copy(homePressDuration = it.roundToInt()) },
                     valueRange = 4f..45f,
                     onValueChangeFinished = { commit(cfg) }
                 )
-                SliderHeader(
+                KeysSliderHeader(
                     if (isTr) "Basma Tonu (Frekans)" else "Press Pitch (Frequency)",
                     "${cfg.homePressFreq / 10.0} Hz"
                 )
@@ -349,21 +350,21 @@ private fun KeysStudioContent(
                 onCheckedChange = { commit(cfg.copy(homeReleaseEnabled = it)) }
             )
             if (cfg.homeReleaseEnabled) {
-                SliderHeader(if (isTr) "Birakma Siddeti" else "Release Intensity", "${cfg.homeReleaseIntensity / 100}%")
+                KeysSliderHeader(if (isTr) "Birakma Siddeti" else "Release Intensity", "${cfg.homeReleaseIntensity / 100}%")
                 Slider(
                     value = cfg.homeReleaseIntensity.toFloat(),
                     onValueChange = { cfg = cfg.copy(homeReleaseIntensity = (it / 200f).roundToInt() * 200) },
                     valueRange = 1000f..10000f,
                     onValueChangeFinished = { commit(cfg) }
                 )
-                SliderHeader(if (isTr) "Birakma Suresi" else "Release Duration", "${cfg.homeReleaseDuration} ms")
+                KeysSliderHeader(if (isTr) "Birakma Suresi" else "Release Duration", "${cfg.homeReleaseDuration} ms")
                 Slider(
                     value = cfg.homeReleaseDuration.toFloat(),
                     onValueChange = { cfg = cfg.copy(homeReleaseDuration = it.roundToInt()) },
                     valueRange = 4f..45f,
                     onValueChangeFinished = { commit(cfg) }
                 )
-                SliderHeader(
+                KeysSliderHeader(
                     if (isTr) "Birakma Tonu (Frekans)" else "Release Pitch (Frequency)",
                     "${cfg.homeReleaseFreq / 10.0} Hz"
                 )
@@ -402,7 +403,7 @@ private fun KeysStudioContent(
         }
 
         // === BIXBY TUSU REMAP ===
-        TweakCard(title = if (isTr) "Bixby Tusu Remap" else "Bixby Key Remapper") {
+        KeysTweakCard(title = if (isTr) "Bixby Tusu Remap" else "Bixby Key Remapper") {
             val bixbyModes = if (isTr) {
                 listOf("Stok", "Dogrudan Kernel Tusu (0ms)", "RKM Tam Ozgurluk")
             } else {
@@ -473,14 +474,14 @@ private fun KeysStudioContent(
                     onCheckedChange = { commit(cfg.copy(bixbyScreenOff = it)) }
                 )
 
-                SliderHeader(if (isTr) "Cift Basma Penceresi" else "Double-Tap Window", "${cfg.doubleTapMs} ms")
+                KeysSliderHeader(if (isTr) "Cift Basma Penceresi" else "Double-Tap Window", "${cfg.doubleTapMs} ms")
                 Slider(
                     value = cfg.doubleTapMs.toFloat(),
                     onValueChange = { cfg = cfg.copy(doubleTapMs = (it / 20f).roundToInt() * 20) },
                     valueRange = 160f..500f,
                     onValueChangeFinished = { commit(cfg) }
                 )
-                SliderHeader(if (isTr) "Uzun Basma Suresi" else "Long-Press Delay", "${cfg.longPressMs} ms")
+                KeysSliderHeader(if (isTr) "Uzun Basma Suresi" else "Long-Press Delay", "${cfg.longPressMs} ms")
                 Slider(
                     value = cfg.longPressMs.toFloat(),
                     onValueChange = { cfg = cfg.copy(longPressMs = (it / 25f).roundToInt() * 25) },
@@ -497,14 +498,14 @@ private fun KeysStudioContent(
                     onCheckedChange = { commit(cfg.copy(bixbyHaptic = it)) }
                 )
                 if (cfg.bixbyHaptic) {
-                    SliderHeader(if (isTr) "Bixby Titresim Siddeti" else "Bixby Haptic Intensity", "${cfg.bixbyHapticIntensity / 100}%")
+                    KeysSliderHeader(if (isTr) "Bixby Titresim Siddeti" else "Bixby Haptic Intensity", "${cfg.bixbyHapticIntensity / 100}%")
                     Slider(
                         value = cfg.bixbyHapticIntensity.toFloat(),
                         onValueChange = { cfg = cfg.copy(bixbyHapticIntensity = (it / 200f).roundToInt() * 200) },
                         valueRange = 1000f..10000f,
                         onValueChangeFinished = { commit(cfg) }
                     )
-                    SliderHeader(if (isTr) "Bixby Titresim Suresi" else "Bixby Haptic Duration", "${cfg.bixbyHapticDuration} ms")
+                    KeysSliderHeader(if (isTr) "Bixby Titresim Suresi" else "Bixby Haptic Duration", "${cfg.bixbyHapticDuration} ms")
                     Slider(
                         value = cfg.bixbyHapticDuration.toFloat(),
                         onValueChange = { cfg = cfg.copy(bixbyHapticDuration = it.roundToInt()) },
@@ -516,7 +517,7 @@ private fun KeysStudioContent(
         }
 
         // === BOOT PERSISTENCE ===
-        TweakCard(title = if (isTr) "Acilista Uygula" else "Apply on Boot") {
+        KeysTweakCard(title = if (isTr) "Acilista Uygula" else "Apply on Boot") {
             ToggleRow(
                 title = if (isTr) "Tus & Haptic Ayarlarini Acilista Geri Yukle" else "Restore Keys & Haptics on Boot",
                 checked = cfg.applyKeysOnBoot,
@@ -712,6 +713,53 @@ private fun ActionSlotRow(
         Text(
             text = value,
             style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun KeysTweakCard(
+    title: String,
+    content: @Composable () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(10.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun KeysSliderHeader(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.SemiBold
         )
