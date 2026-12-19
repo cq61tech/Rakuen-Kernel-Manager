@@ -78,6 +78,8 @@ import io.github.cq61tech.rkm.data.AppSettings
 import io.github.cq61tech.rkm.data.LedStudioConfig
 import io.github.cq61tech.rkm.data.PowerToolsConfig
 import io.github.cq61tech.rkm.data.HardwareControlsConfig
+import io.github.cq61tech.rkm.data.KeysStudioConfig
+import androidx.compose.material.icons.rounded.TouchApp
 import io.github.cq61tech.rkm.data.RkmStrings
 import io.github.cq61tech.rkm.root.KernelBridge
 import io.github.cq61tech.rkm.root.LiveTelemetry
@@ -85,7 +87,7 @@ import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 
-enum class KernelCategory { CPU, GPU, LED_STUDIO, HARDWARE, POWER_TOOLS, IO, MEMORY, BOOT_OTA }
+enum class KernelCategory { CPU, GPU, LED_STUDIO, HARDWARE, KEYS_STUDIO, POWER_TOOLS, IO, MEMORY, BOOT_OTA }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -206,6 +208,15 @@ fun KernelScreen(
                     ) { selectedCategory = KernelCategory.HARDWARE }
                 }
                 item {
+                    val keysCfg = remember(settings.keysConfigJson) { KeysStudioConfig.fromJson(settings.keysConfigJson) }
+                    CategoryCard(
+                        title = strings.catKeys,
+                        subtitle = strings.catKeysDesc,
+                        icon = Icons.Rounded.TouchApp,
+                        badge = if (keysCfg.homeMode != 0 || keysCfg.bixbyMode != 0) "ON" else "KEYS"
+                    ) { selectedCategory = KernelCategory.KEYS_STUDIO }
+                }
+                item {
                     val toolsCfg = remember(settings.powerToolsJson) { PowerToolsConfig.fromJson(settings.powerToolsJson) }
                     CategoryCard(
                         title = strings.catTools,
@@ -272,6 +283,7 @@ fun KernelScreen(
                             KernelCategory.GPU -> strings.catGpu
                             KernelCategory.LED_STUDIO -> strings.catLed
                             KernelCategory.HARDWARE -> strings.catHardware
+                            KernelCategory.KEYS_STUDIO -> strings.catKeys
                             KernelCategory.POWER_TOOLS -> strings.catTools
                             KernelCategory.IO -> strings.catIo
                             KernelCategory.MEMORY -> strings.catMemory
@@ -414,6 +426,14 @@ fun KernelScreen(
 
                         KernelCategory.HARDWARE -> {
                             hardwareControlsItems(
+                                settings = settings,
+                                onUpdateSettings = onUpdateSettings,
+                                onShowMessage = onShowMessage
+                            )
+                        }
+
+                        KernelCategory.KEYS_STUDIO -> {
+                            keysStudioItems(
                                 settings = settings,
                                 onUpdateSettings = onUpdateSettings,
                                 onShowMessage = onShowMessage

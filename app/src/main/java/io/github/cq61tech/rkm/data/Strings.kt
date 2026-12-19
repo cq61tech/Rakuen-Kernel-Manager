@@ -105,7 +105,9 @@ data class RkmStrings(
     val catTools: String,
     val catToolsDesc: String,
     val catHardware: String,
-    val catHardwareDesc: String
+    val catHardwareDesc: String,
+    val catKeys: String,
+    val catKeysDesc: String
 )
 
 fun resolveStrings(langPref: String): RkmStrings {
@@ -221,7 +223,9 @@ fun resolveStrings(langPref: String): RkmStrings {
             catTools = "Güç & Araçlar",
             catToolsDesc = "Wakelock engelleyici, uygulama profilleri, TCP ve loglar",
             catHardware = "Donanım & Termal",
-            catHardwareDesc = "Termal, voltaj, şarj, titreşim ve ekran kontrolü"
+            catHardwareDesc = "Termal, voltaj, şarj, titreşim ve ekran kontrolü",
+            catKeys = "Tuşlar & Basınç Haptic",
+            catKeysDesc = "Bixby remap ve ekran altı One UI tık-tık haptic"
         )
 
         "ru" -> RkmStrings(
@@ -327,7 +331,9 @@ fun resolveStrings(langPref: String): RkmStrings {
             catTools = "Питание и инструменты",
             catToolsDesc = "Вейклоки, профили приложений, TCP и экспорт логов",
             catHardware = "Железо и нагрев",
-            catHardwareDesc = "Термал, вольтаж, зарядка, вибро и экран"
+            catHardwareDesc = "Термал, вольтаж, зарядка, вибро и экран",
+            catKeys = "Кнопки и виброотклик",
+            catKeysDesc = "Ремап Bixby и виброотклик кнопки Домой под экраном"
         )
 
         else -> RkmStrings(
@@ -433,7 +439,9 @@ fun resolveStrings(langPref: String): RkmStrings {
             catTools = "Power & Tools",
             catToolsDesc = "Wakelock blocker, app profiles, TCP and log export",
             catHardware = "Hardware & Thermal",
-            catHardwareDesc = "Thermal, voltage, charging, haptics and display"
+            catHardwareDesc = "Thermal, voltage, charging, haptics and display",
+            catKeys = "Keys & Force Haptics",
+            catKeysDesc = "Bixby remapper and One UI under-display Home haptics"
         )
     }
 }

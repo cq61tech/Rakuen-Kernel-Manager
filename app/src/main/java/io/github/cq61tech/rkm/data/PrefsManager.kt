@@ -29,7 +29,8 @@ data class AppSettings(
     val savedMaxOnlineCpus: Int = 8,
     val ledConfigJson: String = "",
     val powerToolsJson: String = "",
-    val hardwareConfigJson: String = ""
+    val hardwareConfigJson: String = "",
+    val keysConfigJson: String = ""
 )
 
 class PrefsManager(context: Context) {
@@ -60,7 +61,8 @@ class PrefsManager(context: Context) {
         savedMaxOnlineCpus = prefs.getInt("saved_max_cpu", 8),
         ledConfigJson = prefs.getString("led_config_json", "") ?: "",
         powerToolsJson = prefs.getString("power_tools_json", "") ?: "",
-        hardwareConfigJson = prefs.getString("hardware_config_json", "") ?: ""
+        hardwareConfigJson = prefs.getString("hardware_config_json", "") ?: "",
+        keysConfigJson = prefs.getString("keys_config_json", "") ?: ""
     )
 
     fun save(s: AppSettings) {
@@ -89,6 +91,7 @@ class PrefsManager(context: Context) {
             .putString("led_config_json", s.ledConfigJson)
             .putString("power_tools_json", s.powerToolsJson)
             .putString("hardware_config_json", s.hardwareConfigJson)
+            .putString("keys_config_json", s.keysConfigJson)
             .apply()
     }
 }
