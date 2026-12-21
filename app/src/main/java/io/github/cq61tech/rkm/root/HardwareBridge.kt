@@ -189,16 +189,19 @@ object HardwareBridge {
     }
 
     fun setVibIntensitySync(value: Int) {
+        if (KernelBridge.isOneUi()) return
         val v = value.coerceIn(0, 10000)
         Shell.cmd("echo $v > $VIB_DIR/intensity 2>/dev/null").exec()
     }
 
     fun setForceTouchIntensitySync(value: Int) {
+        if (KernelBridge.isOneUi()) return
         val v = value.coerceIn(0, 10000)
         Shell.cmd("echo $v > $VIB_DIR/force_touch_intensity 2>/dev/null").exec()
     }
 
     fun testVibrationSync() {
+        if (KernelBridge.isOneUi()) return
         Shell.cmd("echo 45 > $VIB_DIR/enable 2>/dev/null").exec()
     }
 
@@ -229,8 +232,10 @@ object HardwareBridge {
             setUsbFastChargeSync(cfg.usbFastCharge)
             setFastChargeMaSync(cfg.fastChargeMa)
             setSiopLevelSync(cfg.siopLevel)
-            setVibIntensitySync(cfg.vibIntensity)
-            setForceTouchIntensitySync(cfg.forceTouchIntensity)
+            if (!KernelBridge.isOneUi()) {
+                setVibIntensitySync(cfg.vibIntensity)
+                setForceTouchIntensitySync(cfg.forceTouchIntensity)
+            }
             setMdnieBypassSync(cfg.mdnieBypass)
             setMdnieHdrSync(cfg.mdnieHdr)
             setMdnieNightModeSync(cfg.mdnieNightOn, cfg.mdnieNightLevel)

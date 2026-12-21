@@ -1,5 +1,7 @@
 package io.github.cq61tech.rkm.ui.screens
 
+import io.github.cq61tech.rkm.root.KernelBridge
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -139,10 +141,11 @@ private fun HardwareControlsBody(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        val isOneUi = remember { KernelBridge.isOneUi() }
         val tabs = if (tr) {
-            listOf("Termal & Voltaj", "Şarj", "Titreşim & Ekran")
+            listOf("Termal & Voltaj", "Şarj", if (isOneUi) "Ekran" else "Titreşim & Ekran")
         } else {
-            listOf("Thermal & Volt", "Charge", "Haptic & Display")
+            listOf("Thermal & Volt", "Charge", if (isOneUi) "Display" else "Haptic & Display")
         }
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             tabs.forEachIndexed { idx, title ->
@@ -430,6 +433,7 @@ private fun HardwareControlsBody(
             }
 
             else -> {
+                if (!isOneUi) {
                 HwCard(title = if (tr) "Titreşim Motoru" else "Haptic Motor") {
                     HwIntSlider(
                         label = if (tr) "Titreşim Şiddeti" else "Vibration Intensity",
@@ -470,6 +474,7 @@ private fun HardwareControlsBody(
                     ) {
                         Text(if (tr) "Titreşimi Test Et" else "Test Vibration")
                     }
+                }
                 }
 
                 HwCard(title = if (tr) "Ekran Renkleri (mDNIe)" else "Display Color (mDNIe)") {

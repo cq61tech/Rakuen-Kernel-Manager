@@ -207,6 +207,7 @@ fun KernelScreen(
                         badge = if (hwCfg.thermalDisable || hwCfg.chargeLimitEnabled) "ON" else "HW"
                     ) { selectedCategory = KernelCategory.HARDWARE }
                 }
+                if (!KernelBridge.isOneUi()) {
                 item {
                     val keysCfg = remember(settings.keysConfigJson) { KeysStudioConfig.fromJson(settings.keysConfigJson) }
                     CategoryCard(
@@ -215,6 +216,7 @@ fun KernelScreen(
                         icon = Icons.Rounded.TouchApp,
                         badge = if (keysCfg.homeMode != 0 || keysCfg.bixbyMode != 0) "ON" else "KEYS"
                     ) { selectedCategory = KernelCategory.KEYS_STUDIO }
+                }
                 }
                 item {
                     val toolsCfg = remember(settings.powerToolsJson) { PowerToolsConfig.fromJson(settings.powerToolsJson) }
@@ -433,11 +435,13 @@ fun KernelScreen(
                         }
 
                         KernelCategory.KEYS_STUDIO -> {
+                            if (!KernelBridge.isOneUi()) {
                             keysStudioItems(
                                 settings = settings,
                                 onUpdateSettings = onUpdateSettings,
                                 onShowMessage = onShowMessage
                             )
+                            }
                         }
 
                         KernelCategory.POWER_TOOLS -> {

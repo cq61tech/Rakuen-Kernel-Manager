@@ -76,6 +76,7 @@ object KernelBridge {
         val script = """
             echo "UNAME=$(uname -r 2>/dev/null)"
             echo "LV=$(zcat /proc/config.gz 2>/dev/null | grep '^CONFIG_LOCALVERSION=' | head -n 1 | cut -d= -f2- | tr -d '"')"
+            echo "ONEUI=$(getprop ro.build.version.oneui 2>/dev/null)"
         """.trimIndent()
         val map = mutableMapOf<String, String>()
         Shell.cmd(script).exec().out.forEach { line ->
@@ -87,6 +88,7 @@ object KernelBridge {
         val baseVer = uname.substringBefore("-")
         val realDisplay = if (lv.isNotBlank()) "$baseVer$lv" else uname
         val isRakuen = lv.contains("rakuen", ignoreCase = true) || uname.contains("rakuen", ignoreCase = true)
+        cachedOneUi = (map["ONEUI"].orEmpty().trim().toIntOrNull() ?: 0) > 0
         KernelCheckResult(isRakuen = isRakuen, detectedVersion = realDisplay)
     }
 
