@@ -23,6 +23,7 @@ object KeysBridge {
     @Volatile private var profileIndex = 0
 
     suspend fun readLiveState(): LiveKeysState = withContext(Dispatchers.IO) {
+        if (KernelBridge.isOneUi()) return@withContext LiveKeysState(supported = false)
         val out = Shell.cmd(
             "echo \"OK=\$([ -d $KEYS_DIR ] && echo 1 || echo 0)\"",
             "echo \"HM=\$(cat $KEYS_DIR/home_mode 2>/dev/null)\"",
@@ -45,6 +46,7 @@ object KeysBridge {
     }
 
     fun applyConfigSync(cfg: KeysStudioConfig) {
+        if (KernelBridge.isOneUi()) return
         val pFreq = if (cfg.homePressFreq == 0) 0 else cfg.homePressFreq.coerceIn(1200, 3500)
         val rFreq = if (cfg.homeReleaseFreq == 0) 0 else cfg.homeReleaseFreq.coerceIn(1200, 3500)
         val cmds = listOf(

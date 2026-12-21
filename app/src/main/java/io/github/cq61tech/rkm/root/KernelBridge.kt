@@ -90,6 +90,16 @@ object KernelBridge {
         KernelCheckResult(isRakuen = isRakuen, detectedVersion = realDisplay)
     }
 
+    @Volatile private var cachedOneUi: Boolean? = null
+
+    fun isOneUi(): Boolean {
+        cachedOneUi?.let { return it }
+        val v = runCmd("getprop ro.build.version.oneui 2>/dev/null").trim()
+        val detected = v.isNotBlank() && (v.toIntOrNull() ?: 0) > 0
+        cachedOneUi = detected
+        return detected
+    }
+
     private fun runCmd(cmd: String): String {
         val res = Shell.cmd(cmd).exec()
         return res.out.joinToString("\n").trim()

@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.cq61tech.rkm"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.1.1"
+        versionCode = 12
+        versionName = "0.1.2"
     }
 
     val ksPath = System.getenv("RKM_KEYSTORE_PATH")

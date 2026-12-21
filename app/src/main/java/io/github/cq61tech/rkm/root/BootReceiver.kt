@@ -71,7 +71,7 @@ class BootReceiver : BroadcastReceiver() {
                     if (hwCfg.chargeLimitEnabled) {
                         ChargeLimitService.sync(context, hwCfg)
                     }
-                    if (keysCfg.applyKeysOnBoot) {
+                    if (keysCfg.applyKeysOnBoot && !KernelBridge.isOneUi()) {
                         KeysBridge.applyConfigSync(keysCfg)
                         if (keysCfg.needsBackgroundService()) {
                             KeyRemapService.sync(context, keysCfg)
