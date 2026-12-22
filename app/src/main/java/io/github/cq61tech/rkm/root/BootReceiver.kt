@@ -38,7 +38,7 @@ class BootReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                if (KernelBridge.checkRoot() && KernelBridge.checkKernel().isRakuen) {
+                if (KernelBridge.checkRoot() && (KernelBridge.checkKernel().isRakuen || settings.susfsBypassKernelCheck)) {
                     if (settings.applyOnBoot) {
                         KernelBridge.setMaxOnlineCpus(settings.savedMaxOnlineCpus)
                         KernelBridge.setSchedutilUpLimit(settings.savedSchedutilUpLimit)

@@ -30,7 +30,8 @@ data class AppSettings(
     val ledConfigJson: String = "",
     val powerToolsJson: String = "",
     val hardwareConfigJson: String = "",
-    val keysConfigJson: String = ""
+    val keysConfigJson: String = "",
+    val susfsBypassKernelCheck: Boolean = false
 )
 
 class PrefsManager(context: Context) {
@@ -62,7 +63,8 @@ class PrefsManager(context: Context) {
         ledConfigJson = prefs.getString("led_config_json", "") ?: "",
         powerToolsJson = prefs.getString("power_tools_json", "") ?: "",
         hardwareConfigJson = prefs.getString("hardware_config_json", "") ?: "",
-        keysConfigJson = prefs.getString("keys_config_json", "") ?: ""
+        keysConfigJson = prefs.getString("keys_config_json", "") ?: "",
+        susfsBypassKernelCheck = prefs.getBoolean("susfs_bypass_kernel_check", false)
     )
 
     fun save(s: AppSettings) {
@@ -92,6 +94,7 @@ class PrefsManager(context: Context) {
             .putString("power_tools_json", s.powerToolsJson)
             .putString("hardware_config_json", s.hardwareConfigJson)
             .putString("keys_config_json", s.keysConfigJson)
+            .putBoolean("susfs_bypass_kernel_check", s.susfsBypassKernelCheck)
             .apply()
     }
 }

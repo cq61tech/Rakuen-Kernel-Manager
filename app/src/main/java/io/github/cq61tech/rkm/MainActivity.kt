@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     val result = KernelBridge.checkKernel()
                     kernelCheck = result
-                    gateState = if (result.isRakuen) GateState.READY else GateState.NO_KERNEL
+                    gateState = if (result.isRakuen || settings.susfsBypassKernelCheck) GateState.READY else GateState.NO_KERNEL
                 }
             }
 
@@ -179,6 +179,10 @@ class MainActivity : ComponentActivity() {
                                             Uri.parse("https://github.com/cq61tech/rakuen-9810-kernel/releases")
                                         )
                                     )
+                                },
+                                onSusfsBypass = {
+                                    updateSettings(settings.copy(susfsBypassKernelCheck = true))
+                                    gateState = GateState.READY
                                 }
                             )
                         }

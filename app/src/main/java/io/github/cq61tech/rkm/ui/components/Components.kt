@@ -324,7 +324,8 @@ fun NoKernelScreen(
     strings: RkmStrings,
     detectedKernel: String,
     onRetry: () -> Unit,
-    onDownloadKernel: () -> Unit
+    onDownloadKernel: () -> Unit,
+    onSusfsBypass: () -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -396,6 +397,10 @@ fun NoKernelScreen(
                     Spacer(Modifier.width(6.dp))
                     Text(strings.downloadKernel, fontWeight = FontWeight.SemiBold)
                 }
+            }
+            Spacer(Modifier.height(12.dp))
+            androidx.compose.material3.OutlinedButton(onClick = onSusfsBypass) {
+                Text(strings.susfsBypassBtn, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
     }

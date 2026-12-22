@@ -258,6 +258,21 @@ fun SettingsScreen(
             }
         }
 
+        if (matches(strings.susfsBypassTitle, "susfs", "bypass", "kernel", "çekirdek", "uname", "spoof", "ядро")) {
+            item(key = "susfs_bypass") {
+                SettingsCard(
+                    title = strings.susfsBypassTitle
+                ) {
+                    SettingsSwitchRow(
+                        title = strings.susfsBypassTitle,
+                        subtitle = strings.susfsBypassDesc,
+                        checked = settings.susfsBypassKernelCheck,
+                        onCheckedChange = { onUpdate(settings.copy(susfsBypassKernelCheck = it)) }
+                    )
+                }
+            }
+        }
+
         if (matches(strings.creditsTitle, "cq61tech", "github", "credits", "hakkında", "о приложении")) {
             item(key = "credits") {
                 SettingsCard(
