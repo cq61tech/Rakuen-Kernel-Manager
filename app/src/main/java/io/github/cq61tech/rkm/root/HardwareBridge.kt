@@ -17,7 +17,7 @@ data class LiveHardwareState(
     val hasDynFsync: Boolean = false,
     val dynFsync: Boolean = false,
     val ioWaitBoost: Boolean = true,
-    val zramCurrent: String = "zstd",
+    val zramCurrent: String = "none",
     val zramAvailable: List<String> = emptyList(),
     val slateMode: Boolean = false,
     val usbFastCharge: Boolean = false,
@@ -85,7 +85,7 @@ object HardwareBridge {
             out.firstOrNull { it.startsWith("$key=") }?.removePrefix("$key=")?.trim().orEmpty()
 
         val zramRaw = getVal("ZRAM")
-        var zramCur = "zstd"
+        var zramCur = "none"
         val zramAvail = zramRaw.split(Regex("\\s+")).filter { it.isNotBlank() }.map { tok ->
             if (tok.startsWith("[") && tok.endsWith("]")) {
                 val clean = tok.removePrefix("[").removeSuffix("]")
@@ -157,16 +157,34 @@ object HardwareBridge {
     fun setZramAlgoSync(algo: String): Boolean {
         val safe = algo.trim().replace(Regex("[^a-z0-9_-]"), "")
         if (safe.isEmpty()) return false
+        val algoRaw = Shell.cmd("cat $ZRAM_ALGO 2>/dev/null").exec().out.joinToString(" ").trim()
+        if (algoRaw.isBlank()) return false
+        var activeAlgo = ""
+        val available = algoRaw.split(Regex("\\s+")).filter { it.isNotBlank() }.map { tok ->
+            if (tok.startsWith("[") && tok.endsWith("]")) {
+                val clean = tok.removePrefix("[").removeSuffix("]")
+                activeAlgo = clean
+                clean
+            } else {
+                tok
+            }
+        }
+        if (!available.contains(safe)) return false
         val sizeStr = Shell.cmd("cat $ZRAM_SIZE 2>/dev/null").exec().out.firstOrNull()?.trim().orEmpty()
         val size = sizeStr.toLongOrNull() ?: 0L
         if (size <= 0L) return false
+        val swapActive = Shell.cmd("grep -q '/dev/block/zram0' /proc/swaps 2>/dev/null && echo 1 || echo 0")
+            .exec().out.firstOrNull()?.trim() == "1"
+        if (safe == activeAlgo && swapActive) return true
         return Shell.cmd(
             "swapoff /dev/block/zram0 2>/dev/null; " +
-                "echo 1 > $ZRAM_RESET 2>/dev/null && " +
-                "echo '$safe' > $ZRAM_ALGO 2>/dev/null && " +
+                "echo 1 > $ZRAM_RESET 2>/dev/null || exit 1; " +
+                "OK=0; " +
+                "if echo '$safe' > $ZRAM_ALGO 2>/dev/null; then OK=1; fi; " +
                 "echo $size > $ZRAM_SIZE 2>/dev/null && " +
                 "mkswap /dev/block/zram0 >/dev/null 2>&1 && " +
-                "swapon /dev/block/zram0 2>/dev/null"
+                "(swapon -p 32767 /dev/block/zram0 2>/dev/null || swapon /dev/block/zram0 2>/dev/null) || exit 1; " +
+                "[ \"\$OK\" -eq 1 ]"
         ).exec().isSuccess
     }
 
@@ -226,7 +244,9 @@ object HardwareBridge {
 
     fun applyBootConfigSync(cfg: HardwareControlsConfig) {
         if (cfg.applyHardwareOnBoot) {
-            setThermalDisableSync(cfg.thermalDisable)
+            if (Shell.cmd("[ -e $THERMAL_DISABLE ] && echo 1 || echo 0").exec().out.firstOrNull()?.trim() == "1") {
+                setThermalDisableSync(cfg.thermalDisable)
+            }
             setIoWaitBoostSync(cfg.ioWaitBoost)
             setDynFsyncSync(cfg.dynFsync)
             setUsbFastChargeSync(cfg.usbFastCharge)

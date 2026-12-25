@@ -48,7 +48,7 @@ data class LiveTelemetry(
     val batteryTempC: Float = 0f,
     val ramUsedMb: Int = 0,
     val ramTotalMb: Int = 0,
-    val zramCompAlgo: String = "zstd",
+    val zramCompAlgo: String = "none",
     val ioScheduler: String = "deadline",
     val availableIoSchedulers: List<String> = emptyList(),
     val swappiness: Int = 100,
@@ -75,7 +75,9 @@ object KernelBridge {
     suspend fun checkKernel(): KernelCheckResult = withContext(Dispatchers.IO) {
         val script = """
             echo "UNAME=$(uname -r 2>/dev/null)"
+            echo "PV=$(cut -d' ' -f3 /proc/version 2>/dev/null)"
             echo "LV=$(zcat /proc/config.gz 2>/dev/null | grep '^CONFIG_LOCALVERSION=' | head -n 1 | cut -d= -f2- | tr -d '"')"
+            echo "LED_NODE=$([ -e /sys/class/sec/led/rakuen_rgb ] && echo 1 || echo 0)"
             echo "ONEUI=$(getprop ro.build.version.oneui 2>/dev/null)"
         """.trimIndent()
         val map = mutableMapOf<String, String>()
@@ -84,10 +86,21 @@ object KernelBridge {
             if (idx > 0) map[line.substring(0, idx)] = line.substring(idx + 1).trim()
         }
         val uname = map["UNAME"].orEmpty().ifBlank { "Unknown" }
-        val lv = map["LV"].orEmpty()
-        val baseVer = uname.substringBefore("-")
-        val realDisplay = if (lv.isNotBlank()) "$baseVer$lv" else uname
-        val isRakuen = lv.contains("rakuen", ignoreCase = true) || uname.contains("rakuen", ignoreCase = true)
+        val pv = map["PV"].orEmpty()
+        val cfgLv = map["LV"].orEmpty()
+        val lv = cfgLv.ifBlank {
+            if (pv.contains("-")) "-" + pv.substringAfter("-") else ""
+        }
+        val baseVer = if (pv.isNotBlank()) pv.substringBefore("-") else uname.substringBefore("-")
+        val realDisplay = when {
+            pv.contains("rakuen", ignoreCase = true) -> pv
+            lv.isNotBlank() -> "$baseVer$lv"
+            else -> uname
+        }
+        val isRakuen = lv.contains("rakuen", ignoreCase = true) ||
+            pv.contains("rakuen", ignoreCase = true) ||
+            uname.contains("rakuen", ignoreCase = true) ||
+            map["LED_NODE"] == "1"
         cachedOneUi = (map["ONEUI"].orEmpty().trim().toIntOrNull() ?: 0) > 0
         KernelCheckResult(isRakuen = isRakuen, detectedVersion = realDisplay)
     }
@@ -110,7 +123,11 @@ object KernelBridge {
     private fun parseKernelTag(lv: String): String {
         val explicit = Regex("v\\d+(?:\\.\\d+)+", RegexOption.IGNORE_CASE).find(lv)?.value
         if (!explicit.isNullOrBlank()) return explicit.lowercase()
-        if (lv.contains("Modern", ignoreCase = true) || lv.contains("Legacy", ignoreCase = true)) {
+        if (
+            lv.contains("Modern", ignoreCase = true) ||
+            lv.contains("Legacy", ignoreCase = true) ||
+            lv.contains("OneUI", ignoreCase = true)
+        ) {
             return "v1.2"
         }
         if (lv.contains("Rakuen", ignoreCase = true)) return "v1.0/v1.1"
@@ -118,6 +135,8 @@ object KernelBridge {
     }
 
     private fun parseEdition(lv: String): String = when {
+        lv.contains("OneUI8", ignoreCase = true) -> "ONEUI8"
+        lv.contains("OneUI7", ignoreCase = true) -> "ONEUI7"
         lv.contains("Modern", ignoreCase = true) -> "MODERN"
         lv.contains("Legacy", ignoreCase = true) -> "LEGACY"
         else -> ""
@@ -146,11 +165,21 @@ object KernelBridge {
     suspend fun readTelemetry(): LiveTelemetry = withContext(Dispatchers.IO) {
         val script = """
             echo "KVER=$(uname -r 2>/dev/null)"
+            echo "PV=$(cut -d' ' -f3 /proc/version 2>/dev/null)"
             echo "LV=$(zcat /proc/config.gz 2>/dev/null | grep '^CONFIG_LOCALVERSION=' | head -n 1 | cut -d= -f2- | tr -d '"')"
             echo "DEV=$(getprop ro.product.device 2>/dev/null)"
             echo "HZ=$(zcat /proc/config.gz 2>/dev/null | grep -E '^CONFIG_HZ=[0-9]+' | head -n 1 | cut -d= -f2)"
             echo "KSU=$(zcat /proc/config.gz 2>/dev/null | grep -c '^CONFIG_KSU=y')"
             echo "SUSFS=$(zcat /proc/config.gz 2>/dev/null | grep -c '^CONFIG_KSU_SUSFS=y')"
+            echo "KSUD=$([ -x /data/adb/ksud ] && echo 1 || echo 0)"
+            echo "KSU_DIR=$([ -d /data/adb/ksu ] && echo 1 || echo 0)"
+            if [ -e /proc/susfs_version ]; then
+              echo "SUS_MOD=1"
+            elif [ -d /data/adb/modules/brene ] && [ ! -e /data/adb/modules/brene/disable ]; then
+              echo "SUS_MOD=1"
+            else
+              echo "SUS_MOD=0"
+            fi
             echo "CODEC=$([ -e /sys/bus/spi/devices/spi2.0/driver ] && echo 1 || echo 0)"
             echo "LCUR=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null)"
             echo "LMAX=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq 2>/dev/null)"
@@ -159,7 +188,7 @@ object KernelBridge {
             echo "ONL=$(cat /sys/devices/system/cpu/online 2>/dev/null)"
             echo "MAXCPU=$(cat /sys/power/cpuhotplug/max_online_cpu 2>/dev/null | grep -oE '[0-9]+' | tail -n 1)"
             echo "BGOV=$(cat /sys/devices/system/cpu/cpu4/cpufreq/scaling_governor 2>/dev/null)"
-            echo "UP=$(head -n 1 /sys/devices/system/cpu/cpufreq/policy4/schedutil/freqvar_up_rate_limit 2>/dev/null | grep -oE 'ratio:[0-9]+' | cut -d: -f2)"
+            echo "UP=$(cat /sys/devices/system/cpu/cpufreq/policy4/schedutil/up_rate_limit_us 2>/dev/null)"
             echo "GCUR=$(cat $MALI/clock 2>/dev/null)"
             echo "GLOCK=$(cat $MALI/dvfs_max_lock 2>/dev/null)"
             echo "GHSL=$(cat $MALI/highspeed_load 2>/dev/null)"
@@ -188,10 +217,26 @@ object KernelBridge {
         }
 
         val rawUname = map["KVER"].orEmpty().ifBlank { "4.9.337" }
-        val lv = map["LV"].orEmpty()
-        val displayKernel = if (lv.isNotBlank()) "${rawUname.substringBefore("-")}$lv" else rawUname
-        val ksuOn = (map["KSU"]?.toIntOrNull() ?: 0) > 0
-        val susfsOn = (map["SUSFS"]?.toIntOrNull() ?: 0) > 0
+        val pv = map["PV"].orEmpty()
+        val cfgLv = map["LV"].orEmpty()
+        val lv = cfgLv.ifBlank {
+            if (pv.contains("-")) "-" + pv.substringAfter("-") else ""
+        }
+        val displayKernel = when {
+            pv.contains("rakuen", ignoreCase = true) -> pv
+            lv.isNotBlank() -> "${rawUname.substringBefore("-")}$lv"
+            else -> rawUname
+        }
+        val susfsOn = (map["SUSFS"]?.toIntOrNull() ?: 0) > 0 ||
+            lv.contains("SuSFS", ignoreCase = true) ||
+            pv.contains("SuSFS", ignoreCase = true) ||
+            map["SUS_MOD"] == "1"
+        val ksuOn = susfsOn ||
+            (map["KSU"]?.toIntOrNull() ?: 0) > 0 ||
+            lv.contains("BakaSU", ignoreCase = true) ||
+            pv.contains("BakaSU", ignoreCase = true) ||
+            map["KSUD"] == "1" ||
+            map["KSU_DIR"] == "1"
 
         val memTotal = map["MEMT"]?.toIntOrNull() ?: 0
         val memAvail = map["MEMA"]?.toIntOrNull() ?: 0
@@ -199,7 +244,7 @@ object KernelBridge {
         val ioList = rawIo.split(" ").map { it.replace("[", "").replace("]", "") }.filter { it.isNotBlank() }
         val activeIo = Regex("\\[([^]]+)]").find(rawIo)?.groupValues?.getOrNull(1) ?: ioList.firstOrNull().orEmpty()
         val rawZram = map["ZRAM"].orEmpty()
-        val activeZram = Regex("\\[([^]]+)]").find(rawZram)?.groupValues?.getOrNull(1) ?: rawZram.ifBlank { "zstd" }
+        val activeZram = Regex("\\[([^]]+)]").find(rawZram)?.groupValues?.getOrNull(1) ?: rawZram.ifBlank { "none" }
         val rawSoc = map["STEMP"]?.toIntOrNull() ?: 0
         val socC = if (rawSoc > 1000) rawSoc / 1000 else rawSoc
         val rawBat = map["BTEMP"]?.toIntOrNull() ?: 0
@@ -255,9 +300,16 @@ object KernelBridge {
 
     suspend fun setGpuUnlock598(unlock: Boolean) = withContext(Dispatchers.IO) {
         if (unlock) {
-            runCmd("echo 0 > $MALI/dvfs_max_lock 2>/dev/null; echo 598000 > /sys/kernel/gpu/gpu_max_clock 2>/dev/null")
+            runCmd(
+                "MAX_G=$(tr ' ' '\\n' < $MALI/dvfs_table 2>/dev/null | grep -E '^[0-9]+$' | sort -n | tail -n 1); " +
+                    "echo -1 > $MALI/dvfs_max_lock 2>/dev/null; " +
+                    "[ -n \"\$MAX_G\" ] && [ -e /sys/kernel/gpu/gpu_max_clock ] && echo \"\$MAX_G\" > /sys/kernel/gpu/gpu_max_clock 2>/dev/null"
+            )
         } else {
-            runCmd("echo 572000 > $MALI/dvfs_max_lock 2>/dev/null")
+            runCmd(
+                "echo 572000 > $MALI/dvfs_max_lock 2>/dev/null; " +
+                    "[ -e /sys/kernel/gpu/gpu_max_clock ] && echo 572000 > /sys/kernel/gpu/gpu_max_clock 2>/dev/null"
+            )
         }
     }
 
@@ -269,9 +321,12 @@ object KernelBridge {
     }
 
     suspend fun setIoScheduler(scheduler: String) = withContext(Dispatchers.IO) {
+        val safe = scheduler.trim().replace(Regex("[^a-z0-9_-]"), "")
+        if (safe.isEmpty()) return@withContext ""
         runCmd(
             "for b in /sys/block/sda /sys/block/sdb /sys/block/sdc /sys/block/mmcblk0; do " +
-                "[ -f \"\$b/queue/scheduler\" ] && echo $scheduler > \"\$b/queue/scheduler\" 2>/dev/null; done"
+                "if [ -f \"\$b/queue/scheduler\" ] && tr ' ' '\\n' < \"\$b/queue/scheduler\" | tr -d '[]' | grep -qx '$safe'; then " +
+                "echo '$safe' > \"\$b/queue/scheduler\" 2>/dev/null; fi; done"
         )
     }
 

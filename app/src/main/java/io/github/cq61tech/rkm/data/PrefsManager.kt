@@ -2,6 +2,7 @@ package io.github.cq61tech.rkm.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import org.json.JSONObject
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -22,7 +23,7 @@ data class AppSettings(
     val applyOnBoot: Boolean = false,
     val savedGpuUnlock598: Boolean = false,
     val savedSchedutilUpLimit: Int = 1000,
-    val savedIoScheduler: String = "deadline",
+    val savedIoScheduler: String = "cfq",
     val savedSwappiness: Int = 100,
     val savedVfsCachePressure: Int = 60,
     val savedWatermarkScale: Int = 20,
@@ -37,6 +38,33 @@ data class AppSettings(
 class PrefsManager(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("rkm_prefs", Context.MODE_PRIVATE)
+
+    init {
+        migrateLegacyDefaultsIfNeeded()
+    }
+
+    private fun migrateLegacyDefaultsIfNeeded() {
+        if (prefs.getInt("prefs_schema_ver", 0) >= 1) return
+        val ed = prefs.edit()
+        if (prefs.getString("saved_io_sched", "") == "deadline") {
+            ed.putString("saved_io_sched", "cfq")
+        }
+        if (prefs.getInt("saved_up_limit", 1000) == 5000) {
+            ed.putInt("saved_up_limit", 1000)
+        }
+        val hwRaw = prefs.getString("hardware_config_json", "").orEmpty()
+        if (hwRaw.isNotBlank()) {
+            try {
+                val obj = JSONObject(hwRaw)
+                if (obj.optString("zramAlgo") == "zstd") {
+                    obj.put("zramAlgo", "lz4")
+                    ed.putString("hardware_config_json", obj.toString())
+                }
+            } catch (_: Exception) {
+            }
+        }
+        ed.putInt("prefs_schema_ver", 1).apply()
+    }
 
     fun load(): AppSettings = AppSettings(
         language = prefs.getString("language", "system") ?: "system",
@@ -55,7 +83,7 @@ class PrefsManager(context: Context) {
         applyOnBoot = prefs.getBoolean("apply_on_boot", false),
         savedGpuUnlock598 = prefs.getBoolean("saved_gpu_598", false),
         savedSchedutilUpLimit = prefs.getInt("saved_up_limit", 1000),
-        savedIoScheduler = prefs.getString("saved_io_sched", "deadline") ?: "deadline",
+        savedIoScheduler = prefs.getString("saved_io_sched", "cfq") ?: "cfq",
         savedSwappiness = prefs.getInt("saved_swappiness", 100),
         savedVfsCachePressure = prefs.getInt("saved_vfs", 60),
         savedWatermarkScale = prefs.getInt("saved_watermark", 20),

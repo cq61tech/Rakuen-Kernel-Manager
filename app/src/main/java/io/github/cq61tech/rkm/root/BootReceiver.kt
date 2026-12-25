@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
-        if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_LOCKED_BOOT_COMPLETED) {
+        if (action != Intent.ACTION_BOOT_COMPLETED) {
             return
         }
         val settings = PrefsManager(context).load()
@@ -43,7 +43,9 @@ class BootReceiver : BroadcastReceiver() {
                         KernelBridge.setMaxOnlineCpus(settings.savedMaxOnlineCpus)
                         KernelBridge.setSchedutilUpLimit(settings.savedSchedutilUpLimit)
                         KernelBridge.setGpuUnlock598(settings.savedGpuUnlock598)
-                        KernelBridge.setIoScheduler(settings.savedIoScheduler)
+                        if (settings.savedIoScheduler.isNotBlank()) {
+                            KernelBridge.setIoScheduler(settings.savedIoScheduler)
+                        }
                         KernelBridge.setVmTuning(
                             settings.savedSwappiness,
                             settings.savedVfsCachePressure,
