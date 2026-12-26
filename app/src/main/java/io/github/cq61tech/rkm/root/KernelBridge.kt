@@ -120,17 +120,34 @@ object KernelBridge {
         return res.out.joinToString("\n").trim()
     }
 
-    private fun parseKernelTag(lv: String): String {
-        val explicit = Regex("v\\d+(?:\\.\\d+)+", RegexOption.IGNORE_CASE).find(lv)?.value
+    private fun parseKernelTag(
+        lv: String,
+        pvLine: String = "",
+        ledStudio: Boolean = false,
+        keysNode: Boolean = false
+    ): String {
+        val tagRegex = Regex("v\\d+(?:\\.\\d+)+", RegexOption.IGNORE_CASE)
+        val explicit = tagRegex.find(lv)?.value ?: tagRegex.find(pvLine)?.value
         if (!explicit.isNullOrBlank()) return explicit.lowercase()
+        if (lv.contains("OneUI", ignoreCase = true) || pvLine.contains("OneUI", ignoreCase = true)) {
+            if (ledStudio) return "v1.2.6"
+            if (pvLine.contains("Dec 22 2026") || pvLine.contains("Dec 23 2026") || pvLine.contains("Dec 24 2026")) {
+                return "v1.2.4"
+            }
+            return "v1.2"
+        }
         if (
             lv.contains("Modern", ignoreCase = true) ||
             lv.contains("Legacy", ignoreCase = true) ||
-            lv.contains("OneUI", ignoreCase = true)
+            pvLine.contains("Modern", ignoreCase = true) ||
+            pvLine.contains("Legacy", ignoreCase = true)
         ) {
+            if (keysNode) return "v1.2.4"
             return "v1.2"
         }
-        if (lv.contains("Rakuen", ignoreCase = true)) return "v1.0/v1.1"
+        if (lv.contains("Rakuen", ignoreCase = true) || pvLine.contains("Rakuen", ignoreCase = true)) {
+            return "v1.0/v1.1"
+        }
         return "Custom"
     }
 
@@ -166,6 +183,9 @@ object KernelBridge {
         val script = """
             echo "KVER=$(uname -r 2>/dev/null)"
             echo "PV=$(cut -d' ' -f3 /proc/version 2>/dev/null)"
+            echo "PVLINE=$(cat /proc/version 2>/dev/null)"
+            echo "LED_STUDIO=$([ -e /sys/class/sec/led/rakuen_override ] && echo 1 || echo 0)"
+            echo "KEYS_NODE=$([ -d /sys/kernel/rakuen_keys ] && echo 1 || echo 0)"
             echo "LV=$(zcat /proc/config.gz 2>/dev/null | grep '^CONFIG_LOCALVERSION=' | head -n 1 | cut -d= -f2- | tr -d '"')"
             echo "DEV=$(getprop ro.product.device 2>/dev/null)"
             echo "HZ=$(zcat /proc/config.gz 2>/dev/null | grep -E '^CONFIG_HZ=[0-9]+' | head -n 1 | cut -d= -f2)"
@@ -253,7 +273,12 @@ object KernelBridge {
         LiveTelemetry(
             kernelVersion = displayKernel,
             localVersion = lv,
-            kernelTag = parseKernelTag(lv),
+            kernelTag = parseKernelTag(
+                lv = lv,
+                pvLine = map["PVLINE"].orEmpty(),
+                ledStudio = map["LED_STUDIO"] == "1",
+                keysNode = map["KEYS_NODE"] == "1"
+            ),
             kernelEdition = parseEdition(lv),
             kernelVariant = parseVariant(lv, ksuOn, susfsOn),
             deviceCodename = map["DEV"].orEmpty().ifBlank { "Exynos 9810" },
